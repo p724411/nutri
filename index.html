@@ -1,0 +1,3654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>급식 식단 관리</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+.nav{background:#1e3a5f;color:#fff;display:flex;align-items:center;padding:0 24px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.nav-brand{font-size:17px;font-weight:700;padding:16px 16px 16px 0;margin-right:0}
+.nav-item{padding:16px 18px;cursor:pointer;border-bottom:3px solid transparent;font-size:14px;transition:.15s}
+.nav-item:hover{background:rgba(255,255,255,.08)}
+.nav-item.active{border-bottom-color:#4fc3f7;color:#4fc3f7}
+.nav-settings{padding:7px 12px;border:1px solid #ccc;background:#fff;cursor:pointer;border-radius:6px;font-size:14px;display:flex;align-items:center;gap:6px;color:#444;transition:.15s}
+.nav-settings:hover{background:#f0f0f0;border-color:#aaa}
+.nav-sep{width:1px;background:rgba(255,255,255,.2);height:28px;margin:0 12px;flex-shrink:0}
+.content{max-width:1440px;margin:0 auto;padding:24px}
+.tab-pane{display:none}.tab-pane.active{display:block}
+.sub-nav{display:flex;gap:2px;margin-bottom:20px;border-bottom:2px solid #ddd}
+.sub-nav-item{padding:10px 22px;cursor:pointer;font-size:14px;border-radius:4px 4px 0 0;background:#e8e8e8;transition:.15s}
+.sub-nav-item.active{background:#fff;border:2px solid #ddd;border-bottom:2px solid #fff;margin-bottom:-2px;font-weight:600}
+.sub-pane{display:none}.sub-pane.active{display:block}
+
+/* Week nav */
+.week-bar{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.week-btn{padding:0;width:36px;height:36px;border:1px solid #ccc;background:#fff;cursor:pointer;border-radius:6px;font-size:14px;transition:.15s;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.week-btn:hover{background:#f0f0f0;border-color:#aaa}
+.wk-btn{padding:7px 16px;border:1px solid #ccc;background:#fff;color:#333;cursor:pointer;border-radius:6px;font-size:15px;font-weight:700;transition:.15s;white-space:nowrap}
+.wk-btn:hover{background:#f0f0f0;border-color:#aaa}
+.cal-anchor{position:relative}
+.cal-pop{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#fff;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.2);z-index:600;padding:16px;width:284px;user-select:none}
+.cal-pop.open{display:block}
+.cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:4px}
+.cal-nav{padding:4px 10px;border:none;background:none;cursor:pointer;font-size:15px;border-radius:5px;color:#555}
+.cal-nav:hover{background:#f0f0f0}
+.cal-ym{display:flex;gap:4px}
+.cal-ym-btn{cursor:pointer;font-size:14px;font-weight:700;color:#333;padding:5px 10px;border-radius:6px;border:1px solid transparent;background:none;transition:.15s}
+.cal-ym-btn:hover{background:#e3f2fd;border-color:#90caf9}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:3px}
+.cal-dow div{text-align:center;font-size:11px;font-weight:600;color:#999;padding:3px 0}
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);border-radius:6px;cursor:pointer;transition:.12s;margin:1px 0}
+.cal-week:hover{background:#e3f2fd}
+.cal-week.sel{background:#1565c0;border-radius:6px}
+.cal-week.sel .cal-day{color:#fff}
+.cal-week.sel .cal-other{color:rgba(255,255,255,.45)}
+.cal-week.sel .cal-today{color:#ffd54f}
+.cal-day{text-align:center;padding:6px 2px;font-size:13px}
+.cal-other{color:#ccc}
+.cal-today{font-weight:800;color:#e65100}
+.cal-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:4px}
+.cal-pick-item{text-align:center;padding:9px 4px;cursor:pointer;border-radius:6px;font-size:13px;border:1px solid transparent;transition:.12s}
+.cal-pick-item:hover{background:#e3f2fd}
+.cal-pick-item.act{background:#1565c0;color:#fff;font-weight:700}
+.today-btn{padding:7px 14px;border:1px solid #ccc;background:#fff;cursor:pointer;border-radius:6px;font-size:13px;color:#666}
+.today-btn:hover{background:#f0f0f0}
+.spacer{flex:1}
+
+/* Meal type tabs */
+.meal-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;align-items:center}
+.meal-tab{padding:6px 16px;border:2px solid #90caf9;background:#fff;color:#1565c0;cursor:pointer;border-radius:20px;font-size:13px;font-weight:500;transition:.15s}
+.meal-tab:hover{background:#e3f2fd}
+.meal-tab.active{background:#1565c0;color:#fff;border-color:#1565c0}
+
+/* Buttons */
+.btn{padding:8px 18px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:500;transition:.15s}
+.btn:hover{opacity:.88}
+.btn-primary{background:#1565c0;color:#fff}
+.btn-success{background:#2e7d32;color:#fff}
+.btn-warn{background:#e65100;color:#fff}
+.btn-sm{padding:4px 10px;font-size:12px;border-radius:4px}
+.btn-danger{background:#c62828;color:#fff}
+.btn-gray{background:#90a4ae;color:#fff}
+.btn-tool{background:#fff;border:1px solid #ccc;color:#555;padding:8px 14px}
+.btn-tool:hover{background:#f0f0f0;opacity:1}
+.btn-tool-on{background:#fff3e0 !important;border-color:#ff9800 !important;color:#e65100 !important}
+.dup-dropdown{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:200;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);min-width:110px;overflow:hidden}
+.dup-opt{padding:9px 14px;font-size:13px;color:#444;cursor:pointer;white-space:nowrap}
+.dup-opt:hover{background:#f5f5f5}
+.chip-dup-0{background:#fff3e0 !important;border-color:#ff9800 !important}
+.chip-dup-1{background:#f3e5f5 !important;border-color:#9c27b0 !important}
+.chip-dup-2{background:#e0f2f1 !important;border-color:#009688 !important}
+.chip-dup-3{background:#ffebee !important;border-color:#ef5350 !important}
+.chip-dup-4{background:#e8eaf6 !important;border-color:#5c6bc0 !important}
+.chip-dup-5{background:#fce4ec !important;border-color:#e91e63 !important}
+.chip-dup-6{background:#e8f5e9 !important;border-color:#43a047 !important}
+
+/* Schedule grid */
+.grid-wrap{background:#fff;border-radius:10px;overflow-x:auto;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.grid{display:grid;grid-template-columns:56px repeat(7,1fr);min-width:700px;background:#fff}
+.grid-head{background:#1e3a5f;color:#fff}
+.grid-head div{padding:10px 6px;text-align:center;font-size:13px;background:#f5f7fa;border-right:1px solid #e0e0e0;display:flex;align-items:center;justify-content:center}
+.grid-head div:last-child{border-right:none}
+.grid-head-solo div{border-bottom:1px solid #9dafc4}
+.grid-subhd div{padding:4px 6px;text-align:center;font-size:11px;background:#f5f7fa;border-right:1px solid #e0e0e0;border-bottom:1px solid #9dafc4;display:flex;align-items:center;justify-content:center}
+.grid-subhd div:first-child{border-right:1px solid #d0d9e8}
+.grid-subhd div:last-child{border-right:none}
+.grid-hdr{}
+.cat-col{padding:4px;background:#f5f7fa;border-right:1px solid #e0e0e0;display:flex;flex-direction:column;gap:6px;align-items:stretch;justify-content:center}
+.cat-sel{width:100%;height:32px;font-size:11px;border:1px solid #d0d9e8;border-radius:5px;padding:0 2px;background:#fff;color:#555;cursor:pointer;box-sizing:border-box;flex-shrink:0}
+#meal-blocks{display:flex;flex-direction:column;gap:14px}
+.day-label{padding:10px 6px;background:#f5f7fa;font-size:12px;font-weight:600;text-align:center;border-right:1px solid #e0e0e0;color:#555;display:flex;align-items:center;justify-content:center;word-break:keep-all}
+.day-cell{padding:2px;border-right:1px solid #e8e8e8;background:#fff;position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.day-cell.today-col{}
+.day-cell.weekend{}
+
+/* Food chips */
+.food-list{display:flex;flex-direction:column;gap:6px;padding:4px}
+.cat-col-cell{padding:4px 3px;background:#f5f7fa;border-right:1px solid #e0e0e0;display:flex;align-items:center;justify-content:center}
+.slot-empty{height:32px;border:1px solid transparent;border-radius:5px;cursor:pointer;background:transparent;transition:.15s;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:14px;box-sizing:border-box}
+.slot-empty::before{content:'+'}
+.slot-empty:hover{background:#f0f8ff;color:#1565c0;border-color:#90caf9}
+.chip{display:flex;align-items:center;gap:3px;padding:0 8px;height:32px;background:transparent;border:1px solid transparent;border-radius:5px;font-size:12px;cursor:grab;user-select:none;transition:.1s;box-sizing:border-box;flex-shrink:0}
+.chip:hover{background:#efefef}
+.chip-manual{background:transparent;border:1px solid transparent}
+.chip-manual:hover{background:#efefef}
+.chip-filter-auto{background:#f7fbff !important;border:1px solid #90caf9 !important}
+.chip-filter-auto:hover{background:#bfdbfe !important}
+.chip-filter-manual{background:#f5fdf6 !important;border:1px solid #81c784 !important}
+.chip-filter-manual:hover{background:#bbf7d0 !important}
+.filter-row{padding:9px 14px;font-size:13px;color:#444;cursor:pointer;display:flex;align-items:center;gap:8px}
+.filter-row:hover{background:#f5f5f5}
+.filter-chk{width:14px;height:14px;border:1px solid #ccc;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;color:transparent}
+.filter-chk-on{background:#1565c0 !important;border-color:#1565c0 !important;color:#fff !important}
+.filter-sub{background:#f9f9f9;border-top:1px solid #f0f0f0}
+.filter-sub-row{padding:7px 14px 7px 28px;font-size:12px;color:#555;cursor:pointer;display:flex;align-items:center;gap:8px}
+.filter-sub-row:hover{background:#f0f0f0}
+.filter-sep{height:1px;background:#eee;margin:3px 0}
+.chip-name{flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-name:hover{text-decoration:underline}
+.chip-del{color:#bbb;cursor:pointer;flex-shrink:0;font-size:11px;padding:0 2px;line-height:1}
+.chip-del:hover{color:#c62828}
+.chip-lock{color:#ccc;cursor:pointer;flex-shrink:0;padding:0 1px;display:flex;align-items:center;line-height:1}
+.span-cell .chip{justify-content:center}
+.span-cell .chip-name{flex:0 0 119px;max-width:119px}
+.chip-lock:hover{color:#333}
+.chip-lock-on{color:#444}
+.sortable-ghost{opacity:.35;background:#f8bbd0}
+.sortable-drag{box-shadow:0 4px 12px rgba(0,0,0,.2);background:#fff}
+.add-btn{width:100%;margin-top:3px;padding:3px;border:1px dashed #ccc;background:none;cursor:pointer;border-radius:4px;color:#aaa;font-size:11px;transition:.15s}
+.add-btn:hover{border-color:#1565c0;color:#1565c0}
+
+/* Preview popup */
+#preview-popup{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center}
+#preview-popup.open{display:flex}
+#preview-panel{background:#fff;border-radius:10px;width:92vw;max-width:1100px;height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.22);overflow:hidden}
+#preview-topbar{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid #e8ecf2;gap:8px;flex-shrink:0}
+#preview-topbar span{font-size:14px;font-weight:600;color:#1e3a5f;flex:1}
+#preview-scroll{overflow:auto;flex:1;padding:20px 24px}
+.preview-tbl{border-collapse:collapse;font-family:'Malgun Gothic',sans-serif;font-size:12px;min-width:400px}
+.preview-tbl th,.preview-tbl td{border:1px solid #c8d4e0;padding:5px 8px;white-space:pre-wrap}
+.preview-tbl .ph{background:#f0f4fa;font-weight:700;text-align:center}
+.preview-tbl .plabel{font-weight:600;font-size:11px;text-align:center;vertical-align:middle}
+.preview-tbl .phdr-sep{border-bottom:2px solid #9dafc4}
+.preview-txt-block{border-radius:8px;padding:14px 18px;margin-bottom:12px;border:1px solid #dde3ea}
+.preview-txt-label{font-size:11px;font-weight:600;color:#555;margin-bottom:6px}
+.preview-txt-body{font-size:13px;min-height:36px}
+#preview-scroll>table,.preview-txt-block{margin-bottom:12px}
+
+/* Template mapping modal */
+#m-tplmap .tm-panel{background:#fff;border-radius:10px;width:96vw;max-width:1300px;height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.22)}
+#tm-topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e8ecf2;flex-shrink:0}
+#tm-topbar-title{font-size:14px;font-weight:600;color:#1e3a5f}
+#tm-body{display:flex;flex:1;overflow:hidden}
+#tm-steps-panel{width:200px;flex-shrink:0;border-right:1px solid #e8ecf2;overflow-y:auto;padding:10px 0}
+#tm-scroll{overflow:auto;flex:1;padding:12px 16px}
+#tm-step-banner{background:#e8f0fe;border-left:4px solid #1565c0;padding:10px 14px;margin-bottom:12px;border-radius:0 6px 6px 0}
+#tm-step-banner .tm-banner-num{font-size:11px;color:#1565c0;font-weight:600;margin-bottom:2px}
+#tm-step-banner .tm-banner-txt{font-size:13px;color:#1e3a5f;font-weight:500}
+.tm-step-item{display:flex;gap:8px;align-items:flex-start;padding:8px 14px;font-size:12px;border-left:3px solid transparent}
+.tm-step-item.si-done{color:#2e7d32}.tm-step-item.si-done .si-icon{color:#43a047}
+.tm-step-item.si-current{background:#f0f4ff;border-left-color:#1565c0;font-weight:600;color:#1565c0}
+.tm-step-item.si-pending{color:#aaa}
+.si-icon{font-size:14px;margin-top:1px;flex-shrink:0}
+.si-name{line-height:1.4}.si-cell{font-size:11px;color:#666;margin-top:2px}
+.tm-tbl{border-collapse:collapse;font-size:12px;font-family:'Malgun Gothic',sans-serif}
+.tm-tbl td,.tm-tbl th{border:1px solid #d0d9e8;padding:4px 8px;min-width:50px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.tm-tbl td:hover{background:#e8f0fe}
+.tm-tbl .tm-hdr{background:#f0f4fa;color:#888;font-size:11px;font-weight:600;cursor:default;text-align:center;min-width:28px}
+.tm-tbl .tm-mapped{background:#c8e6c9!important;cursor:default}
+.tm-tbl .tm-current{background:#1565c0!important;color:#fff!important;cursor:default}
+.tm-tbl .tm-undo-hint{outline:2px dashed #ef5350;outline-offset:-2px}
+
+/* Modals */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:10px;padding:24px;width:90%;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.modal.wide{max-width:620px;max-height:80vh;display:flex;flex-direction:column}
+.modal.wide .modal-scroll{overflow-y:auto;overflow-x:auto;flex:1}
+.modal h3{margin-bottom:16px;color:#1e3a5f;font-size:16px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+label{font-size:13px;color:#555;display:block;margin-bottom:4px;margin-top:10px}
+input[type=text],select,input[type=file]{width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;font-size:14px;font-family:inherit}
+input[type=text]:focus,select:focus{outline:none;border-color:#1565c0;box-shadow:0 0 0 2px rgba(21,101,192,.15)}
+
+/* Autocomplete */
+.ac-wrap{position:relative}
+.ac-drop{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #ccc;border-radius:0 0 6px 6px;max-height:220px;overflow-y:auto;z-index:200;display:none;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.ac-drop.open{display:block}
+.ac-item{padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f0f0}
+.ac-item:hover,.ac-item.hl{background:#e3f2fd}
+.ac-item.new-item{color:#2e7d32;font-style:italic}
+
+/* Food stats modal */
+.stat-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:14px}
+.stat-row:last-child{border-bottom:none}
+.recent-list{margin-top:8px;font-size:13px}
+.recent-row{padding:5px 0;border-bottom:1px solid #f5f5f5;color:#555}
+
+/* Upload area */
+.upload-area{border:2px dashed #90caf9;border-radius:10px;padding:36px;text-align:center;cursor:pointer;background:#fafcff;transition:.2s}
+.upload-area:hover,.upload-area.drag{border-color:#1565c0;background:#e3f2fd}
+.upload-area .icon{font-size:36px;margin-bottom:8px}
+.upload-area p{color:#666;font-size:14px}
+.upload-area small{color:#aaa;font-size:12px}
+
+/* Plans grid */
+#pf-filter-btn,#food-filter-btn{background:#fff;border:1px solid #d0d9e8;color:#333;text-align:center}
+#pf-filter-btn:hover,#food-filter-btn:hover{background:#f5f7fa}
+#pf-filter-btn.active,#food-filter-btn.active{background:#b0bec5;border-color:#b0bec5;color:#333}
+.fp-row{margin-bottom:16px}
+.fp-label{display:block;font-size:12px;font-weight:600;color:#666;margin-bottom:5px}
+.fp-input{width:100%;box-sizing:border-box;border:1px solid #d0d9e8;border-radius:6px;padding:8px 10px;font-size:14px;font-family:inherit;color:#333;background:#fff}
+.fp-input:focus{outline:none;border-color:#90caf9}
+.pf-search-wrap{display:flex;align-items:center;background:#fff;border:1px solid #d0d9e8;border-radius:6px;padding:0 4px 0 10px;width:200px;flex-shrink:0}
+.pf-search-icon{color:#aaa;font-size:13px;flex-shrink:0;margin-right:4px}
+#pf-search,#food-search{border:none;outline:none;box-shadow:none;background:transparent;font-size:14px;font-family:inherit;font-weight:500;color:#333;width:0;flex:1;padding:8px 0}
+#pf-search:focus,#food-search:focus{outline:none;box-shadow:none}
+#pf-search::placeholder,#food-search::placeholder{color:#bbb}
+.pf-clear-btn{border:none;background:none;cursor:pointer;color:#bbb;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0}
+.pf-clear-btn:hover{color:#555}
+.plans-tbl{width:100%;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.07);border-collapse:collapse;margin-top:12px}
+.plans-tbl th{padding:11px 14px;background:#f5f7fa;font-size:13px;font-weight:600;text-align:left;border-bottom:2px solid #e0e0e0}
+.plans-tbl td{padding:9px 14px;font-size:13px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.plans-tbl tr:hover td{background:#fafcff;cursor:pointer}
+.plans-tbl .cnt-badge{display:inline-block;background:#e3f2fd;color:#1565c0;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;background:#e3f2fd;color:#1565c0;font-weight:600}
+
+/* Food import popup */
+#fi-panel{background:#fff;border-radius:12px;width:min(960px,96vw);max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+#fi-topbar{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #e8ecf2;flex-shrink:0;flex-wrap:wrap}
+#fi-table-wrap{overflow:auto;flex:1}
+.fi-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.fi-tbl th{padding:7px 10px;background:#f5f7fa;border:1px solid #e0e7f0;font-weight:600;font-size:12px;white-space:nowrap;position:sticky;top:0;z-index:1}
+.fi-tbl td{padding:2px 8px;border:1px solid #f0f4f8;vertical-align:middle;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;height:34px}
+.fi-row{cursor:pointer}
+.fi-row:hover td{background:#f5f8ff}
+.fi-selected td{background:#e3f2fd!important}
+.fi-selected:hover td{background:#bbdefb!important}
+.fi-cat-input{border:1px solid #90caf9;border-radius:4px;padding:3px 8px;font-size:12px;font-family:inherit;width:80px}
+.fi-cat-input:focus{outline:none;border-color:#1565c0}
+/* Category bar */
+#cat-bar-wrap{display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+#cat-sortable{display:flex;gap:6px;flex-wrap:nowrap}
+.cat-chip{padding:4px 10px;border-radius:12px;border:1px solid #d0d9e8;background:#fff;font-size:12px;cursor:pointer;white-space:nowrap;user-select:none;font-family:inherit;font-weight:500;color:#555;transition:.15s;line-height:1.4}
+.cat-chip:hover{border-color:#90caf9;color:#1565c0;background:#f0f6ff}
+.cat-chip.active{background:#1565c0;color:#fff;border-color:#1565c0}
+#cat-add-btn{padding:4px 10px;font-size:15px;border-style:dashed;color:#1565c0;line-height:1}
+#cat-ctx,#preset-ctx{display:none;position:fixed;background:#fff;border:1px solid #e0e7f0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.14);z-index:5000;min-width:100px;overflow:hidden}
+.cat-ctx-item{padding:9px 16px;font-size:13px;cursor:pointer;color:#333}
+.cat-ctx-item:hover{background:#f0f6ff}
+/* Food table */
+.search-bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.search-bar input{flex:1;min-width:160px}
+.search-bar select{width:160px}
+.food-tbl{width:100%;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.07);border-collapse:collapse}
+.food-tbl th{padding:11px 14px;background:#f5f7fa;font-size:13px;font-weight:600;text-align:left;border-bottom:2px solid #e0e0e0}
+.food-tbl td{padding:9px 14px;font-size:13px;border-bottom:1px solid #f0f0f0}
+.food-tbl tr:hover td{background:#fafcff}
+.cat-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#f5f5f5;color:#555}
+
+/* Section header */
+.sec-hd{font-size:15px;font-weight:700;color:#1e3a5f;margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid #e3f2fd}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;z-index:9999;background:#1e3a5f;color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:300px}
+.toast.show{opacity:1}
+
+/* Coming soon */
+.coming{text-align:center;padding:80px 20px;color:#bbb;font-size:20px}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#f0f0f0}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+
+/* Template modal */
+.tpl-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:6px;margin-bottom:6px;background:#fff;cursor:default}
+.tpl-drag{cursor:grab;color:#bbb;font-size:16px;line-height:1;padding:0 2px}
+.tpl-drag:active{cursor:grabbing}
+.tpl-item label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;font-size:14px}
+.tpl-item input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#1565c0}
+.tpl-pw{display:inline-flex;align-items:center;border:1px dashed #90caf9;background:#f0f8ff;border-radius:12px;cursor:grab;transition:.12s}
+.tpl-pw:hover{border-color:#1565c0}
+.tpl-pname{padding:5px 10px;color:#1565c0;cursor:pointer;font-size:12px;white-space:nowrap;user-select:none}
+.tpl-pname:hover{text-decoration:underline}
+.tpl-px{padding:4px 8px 4px 2px;color:#bbb;cursor:pointer;font-size:13px;line-height:1}
+.tpl-px:hover{color:#c62828}
+.tpl-padd{width:28px;height:28px;border-radius:50%;border:1px dashed #90caf9;background:#f0f8ff;color:#1565c0;cursor:pointer;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:.12s}
+.tpl-padd:hover{background:#e3f2fd;border-color:#1565c0}
+.tpl-row-del{padding:2px 7px;border:none;background:none;color:#ccc;cursor:pointer;font-size:14px;flex-shrink:0}
+.tpl-row-del:hover{color:#c62828}
+.tpl-name-show{flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#333}
+.span-btn{padding:3px 7px;border:1px solid #ccc;background:none;border-radius:4px;font-size:10px;color:#aaa;cursor:pointer;user-select:none;transition:.15s;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.span-btn.active{border-color:#1565c0;color:#1565c0}
+.span-cell{grid-column:3 / -1;border-right:none}
+.tpl-txt-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed #e0e0e0}
+.tpl-txt-label{font-size:11px;color:#aaa;white-space:nowrap}
+.tpl-txt-preset{padding:4px 10px;border:1px dashed #f0a070;background:#fff8f4;color:#c05020;cursor:pointer;border-radius:12px;font-size:12px;transition:.15s}
+.tpl-txt-preset:hover{background:#ffe8d6}.txt-card{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.rich-editor{width:100%;border:none;padding:14px 16px;font-size:13px;font-family:inherit;background:transparent;line-height:1.6;box-sizing:border-box;min-height:80px;outline:none;cursor:text;word-break:break-word}
+.rich-editor:focus{outline:none}
+.rich-editor[data-ph]:empty:before{content:attr(data-ph);color:#bbb;pointer-events:none}
+.txt-row-area{padding:6px 8px;min-height:36px}
+#rich-toolbar{position:fixed;display:none;align-items:center;gap:2px;padding:5px 7px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:9999;flex-wrap:nowrap;white-space:nowrap}
+#rich-toolbar button{padding:3px 7px;border:1px solid transparent;background:none;cursor:pointer;border-radius:4px;font-size:13px;line-height:1.4;transition:.1s;color:#333}
+#rich-toolbar button:hover{background:#f0f0f0;border-color:#ddd}
+#rich-toolbar select{border:1px solid #ddd;border-radius:4px;padding:2px 3px;font-size:11px;cursor:pointer;height:24px}
+#rich-toolbar .rt-sep{width:1px;height:16px;background:#e0e0e0;margin:0 3px;flex-shrink:0}
+.rt-color-btn{position:relative;cursor:pointer;padding:3px 7px;border:1px solid transparent;border-radius:4px;font-size:13px;transition:.1s;display:inline-flex;align-items:center;gap:2px}
+.rt-color-btn:hover{background:#f0f0f0;border-color:#ddd}
+.rt-color-btn input[type=color]{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+.rt-stepper{display:inline-flex;align-items:center;flex-shrink:0}
+.rt-stepper button{width:20px;height:22px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:14px;padding:0;display:flex;align-items:center;justify-content:center;color:#555;line-height:1}
+.rt-stepper button:first-child{border-radius:4px 0 0 4px}
+.rt-stepper button:last-child{border-radius:0 4px 4px 0;border-left:none}
+.rt-stepper input{width:38px;height:22px;border:1px solid #ddd;border-left:none;border-right:none;text-align:center;font-size:12px;padding:0;-moz-appearance:textfield}
+.rt-stepper input::-webkit-outer-spin-button,.rt-stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+.tpl-grp{margin-bottom:6px}
+.tpl-grp-body{padding:0}
+.tpl-item[data-standalone="1"]{background:#fff8f4;border-color:#f0c8a0}
+.tpl-icon-btn{padding:7px 12px;border:1px solid #ccc;background:#fff;cursor:pointer;border-radius:6px;font-size:14px;transition:.15s;display:flex;align-items:center;gap:6px;color:#444}
+.tpl-icon-btn:hover{background:#f0f0f0;border-color:#aaa}
+.tpl-sec{font-size:13px;font-weight:600;color:#444;margin:14px 0 8px}
+.row-colors{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.color-pick{position:relative;flex-shrink:0;margin-left:auto}
+.color-pick-panel{display:none;position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #ddd;border-radius:6px;padding:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:200;flex-wrap:wrap;gap:4px;width:auto;white-space:nowrap}
+.color-pick.open .color-pick-panel{display:flex}
+.count-step{display:inline-flex;align-items:center;flex-shrink:0}
+.count-step button{width:20px;height:20px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:14px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;color:#555}
+.count-step button:first-child{border-radius:3px 0 0 3px}
+.count-step button:last-child{border-radius:0 3px 3px 0;border-left:none}
+.count-step span{min-width:22px;text-align:center;font-size:12px;border-top:1px solid #ddd;border-bottom:1px solid #ddd;padding:0 2px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:#333}
+.rc{width:20px;height:20px;border-radius:4px;cursor:pointer;border:2px solid #ddd;flex-shrink:0;position:relative;transition:.1s}
+.rc:hover{border-color:#888}
+.rc.sel{border-color:#1565c0;box-shadow:0 0 0 1px #1565c0}
+.tpl-days{display:flex;gap:4px;align-items:center}
+.day-tog input{display:none}
+.day-tog span{display:block;padding:3px 8px;border:1px solid #ccc;border-radius:5px;cursor:pointer;font-size:12px;transition:.15s;user-select:none;font-weight:500}
+.day-tog input:checked+span{background:#1565c0;color:#fff;border-color:#1565c0}
+.day-tog span:hover{background:#f0f0f0}
+.day-tog input:checked+span:hover{background:#1248a0}
+.day-tog.sat span{color:#1565c0}
+.day-tog.sun span{color:#c62828}
+.day-tog.sat input:checked+span,.day-tog.sun input:checked+span{color:#fff}
+/* Plan view table */
+.pv-tbl{border-collapse:collapse;width:100%;font-size:13px}
+.pv-tbl th,.pv-tbl td{padding:7px 10px;border:1px solid #e0e0e0;text-align:left}
+.pv-tbl th{background:#f5f7fa;font-weight:600}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">🍱 급식 관리</div>
+  <div class="nav-settings" onclick="openTplModal()" title="기본 양식 설정">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>기본설정
+  </div>
+  <div class="nav-sep"></div>
+  <div class="nav-item active" data-tab="meal" onclick="gotoTab('meal')">식단표</div>
+  <div class="nav-item" data-tab="work" onclick="gotoTab('work')">작업지시서</div>
+  <div class="nav-item" data-tab="roster" onclick="gotoTab('roster')">근무표</div>
+</nav>
+
+<div class="content">
+
+  <!-- 식단표 탭 -->
+  <div id="tab-meal" class="tab-pane active">
+    <div class="sub-nav">
+      <div class="sub-nav-item active" data-sub="write" onclick="gotoSub('write')">작성</div>
+      <div class="sub-nav-item" data-sub="manage" onclick="gotoSub('manage')">관리</div>
+    </div>
+
+    <!-- 작성 -->
+    <div id="sub-write" class="sub-pane active">
+      <div class="week-bar">
+        <button class="week-btn" onclick="shiftWeek(-1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <div class="cal-anchor">
+          <button class="wk-btn" id="wk-title" onclick="toggleCal()"></button>
+          <div class="cal-pop" id="cal-pop">
+            <div class="cal-hd">
+              <button class="cal-nav" onclick="calNav(-1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+              <div class="cal-ym">
+                <button class="cal-ym-btn" id="cal-y-lbl" onclick="calMode('year')"></button>
+                <button class="cal-ym-btn" id="cal-m-lbl" onclick="calMode('month')"></button>
+              </div>
+              <button class="cal-nav" onclick="calNav(1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+            </div>
+            <div id="cal-days">
+              <div class="cal-dow"><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div><div>일</div></div>
+              <div id="cal-days-grid"></div>
+            </div>
+            <div id="cal-years" style="display:none"><div class="cal-grid4" id="cal-years-grid"></div></div>
+            <div id="cal-months" style="display:none"><div class="cal-grid4" id="cal-months-grid"></div></div>
+          </div>
+        </div>
+        <button class="week-btn" onclick="shiftWeek(1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+        <button class="today-btn" onclick="goToday()">오늘</button>
+        <div class="spacer"></div>
+        <button id="btn-dup" class="btn btn-tool" onclick="toggleDupCheck()">중복검사</button>
+        <button class="btn btn-tool" disabled title="준비중">검색</button>
+        <div style="position:relative;display:inline-block">
+          <button id="btn-filter" class="btn btn-tool" onclick="toggleFilterDropdown()">필터</button>
+          <div id="filter-dropdown" class="dup-dropdown" style="min-width:170px">
+            <div class="filter-row" onclick="toggleFilter('auto')"><span id="fi-auto-chk" class="filter-chk">✓</span>자동채움 보기</div>
+            <div class="filter-row" onclick="toggleFilter('manual')"><span id="fi-manual-chk" class="filter-chk">✓</span>수동채움 보기</div>
+            <div class="filter-sep"></div>
+            <div class="filter-row" onclick="toggleFilterSection('days')"><span id="fi-days-chk" class="filter-chk">✓</span><span style="flex:1">요일 보기</span><span id="fi-days-arr"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div>
+            <div id="fi-days-sub" class="filter-sub" style="display:none"></div>
+            <div class="filter-row" onclick="toggleFilterSection('meals')"><span id="fi-meals-chk" class="filter-chk">✓</span><span style="flex:1">식사구분 보기</span><span id="fi-meals-arr"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div>
+            <div id="fi-meals-sub" class="filter-sub" style="display:none"></div>
+            <div class="filter-row" onclick="toggleFilterSection('cats')"><span id="fi-cats-chk" class="filter-chk">✓</span><span style="flex:1">카테고리 보기</span><span id="fi-cats-arr"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div>
+            <div id="fi-cats-sub" class="filter-sub" style="display:none"></div>
+            <div class="filter-sep"></div>
+            <div class="filter-row" style="color:#c62828" onclick="resetFilters()">초기화</div>
+          </div>
+        </div>
+        <button class="btn btn-tool" disabled title="준비중">정렬</button>
+        <button class="btn btn-success" onclick="autoFill()">✦ 자동채움</button>
+        <button class="btn btn-primary" onclick="openPreview()">▶ 미리보기</button>
+        <button class="btn btn-warn" onclick="clearCurrentPlan()">✕ 전체삭제</button>
+      </div>
+      <div id="meal-blocks"></div>
+    </div>
+
+    <!-- 관리 -->
+    <div id="sub-manage" class="sub-pane">
+      <div style="margin-bottom:28px">
+        <div class="sec-hd">파일 업로드</div>
+        <div class="upload-area" id="upload-area" onclick="document.getElementById('file-in').click()">
+          <div class="icon">📂</div>
+          <p>엑셀 파일을 클릭하거나 드래그하여 업로드</p>
+          <small>.xlsx / .xls 지원</small>
+          <input type="file" id="file-in" accept=".xlsx,.xls" style="display:none" onchange="onFileUpload(event)">
+        </div>
+      </div>
+      <div style="margin-bottom:28px">
+        <div class="sec-hd" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="cursor:pointer;user-select:none" onclick="togglePlansSection()">이전 식단표 <span id="plans-toggle-icon" style="vertical-align:middle"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,4 6.5,9 11,4"/></svg></span></span>
+          <!-- 검색 -->
+          <div class="pf-search-wrap" style="margin-left:auto">
+            <span class="pf-search-icon"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5.5" cy="5.5" r="4"/><line x1="9" y1="9" x2="12" y2="12"/></svg></span>
+            <input id="pf-search" type="text" placeholder="시트명 검색..." oninput="onPfSearch()">
+            <button id="pf-clear" onclick="clearPfSearch()" title="초기화" class="pf-clear-btn" style="visibility:hidden">✕</button>
+          </div>
+          <button id="pf-filter-btn" class="btn btn-gray" onclick="openPfFilter()">☰ 필터</button>
+          <button class="btn btn-warn" onclick="deleteAllPlans()">✕ 전체삭제</button>
+        </div>
+        <div id="plans-section" style="display:none">
+          <div id="plans-grid" style="overflow-x:auto"></div>
+        </div>
+      </div>
+      <div>
+        <div class="sec-hd" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>음식 메뉴 관리</span>
+          <div class="pf-search-wrap" style="margin-left:auto">
+            <span class="pf-search-icon"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5.5" cy="5.5" r="4"/><line x1="9" y1="9" x2="12" y2="12"/></svg></span>
+            <input id="food-search" type="text" placeholder="메뉴명 검색..." oninput="onFoodSearch()">
+            <button id="food-clear" onclick="clearFoodSearch()" class="pf-clear-btn" style="visibility:hidden">✕</button>
+          </div>
+          <button id="food-filter-btn" class="btn btn-gray" onclick="openFoodFilter()">☰ 필터</button>
+          <button class="btn btn-warn" onclick="deleteAllFoods()">✕ 전체삭제</button>
+        </div>
+        <div id="meal-bar-wrap" style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px">
+          <span style="font-size:12px;font-weight:600;color:#888;white-space:nowrap;min-width:48px">식사구분</span>
+          <div id="meal-bar-chips" style="display:flex;gap:6px;flex-wrap:nowrap"></div>
+        </div>
+        <div id="cat-bar-wrap">
+          <span style="font-size:12px;font-weight:600;color:#888;white-space:nowrap;min-width:48px">카테고리</span>
+          <button class="cat-chip active" id="cat-all" onclick="setCatFilter(null)">전체</button>
+          <div id="cat-sortable"></div>
+          <button class="cat-chip" id="cat-add-btn" onclick="addCategory()">+</button>
+          <button class="btn btn-primary btn-sm" onclick="openNewFoodModal()" style="margin-left:auto">+ 신규 등록</button>
+        </div>
+        <table class="food-tbl">
+          <thead><tr>
+            <th>음식명</th><th>식사구분</th><th>카테고리</th><th>등록 횟수</th><th>최근 사용일</th><th>관리</th>
+          </tr></thead>
+          <tbody id="food-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 작업지시서 -->
+  <div id="tab-work" class="tab-pane">
+    <div class="coming">작업지시서 — 준비 중</div>
+  </div>
+
+  <!-- 근무표 -->
+  <div id="tab-roster" class="tab-pane">
+    <div class="coming">근무표 — 준비 중</div>
+  </div>
+</div>
+
+<!-- ── 모달: 기본 양식 설정 ── -->
+<div class="overlay" id="m-tpl">
+  <div class="modal" style="max-width:520px;max-height:85vh;display:flex;flex-direction:column">
+    <h3>기본설정</h3>
+    <div style="overflow-y:auto;flex:1;padding-right:4px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span class="tpl-sec" style="margin:0;white-space:nowrap">요일 설정</span>
+        <div class="tpl-days" id="tpl-days"></div>
+      </div>
+      <hr style="border:none;border-top:1px solid #e8ecf0;margin:0 0 10px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span class="tpl-sec" style="margin:0;white-space:nowrap">날짜 설정</span>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;color:#555;white-space:nowrap;margin:0">
+          <input type="checkbox" id="tpl-date-row" onchange="tplToggleDateRow()" style="width:auto;accent-color:#1565c0">
+          행 분리
+        </label>
+        <span style="font-size:11px;color:#888">yyyy(yy) / mm(m) / dd(d) / dddd(ddd) 직접 설정가능</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px">
+        <div id="tpl-fmt-line1" style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:12px;color:#888;white-space:nowrap;min-width:60px;flex-shrink:0">날짜 형식</span>
+          <span id="tpl-fmt1-lbl" style="display:none;font-size:11px;color:#aaa;white-space:nowrap;min-width:24px;flex-shrink:0">1행</span>
+          <input type="text" id="tpl-date-fmt1" placeholder="ddd" style="display:none;width:200px;padding:4px 8px;font-size:13px">
+          <input type="text" id="tpl-date-fmt" placeholder="mm/dd" style="width:200px;padding:4px 8px;font-size:13px">
+        </div>
+        <div id="tpl-fmt2-row" style="display:none;align-items:center;gap:8px">
+          <span style="min-width:60px;flex-shrink:0"></span>
+          <span style="font-size:11px;color:#aaa;white-space:nowrap;min-width:24px;flex-shrink:0">2행</span>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid #e8ecf0;margin:0 0 10px">
+      <div class="tpl-sec">식단표 구성 <span style="font-weight:400;color:#888;font-size:11px">⠿ 길게 누른채 드래그로 순서 변경</span></div>
+      <div id="tpl-list"></div>
+      <hr style="border:none;border-top:1px solid #e8ecf0;margin:10px 0 8px">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px">
+        <span class="tpl-sec" style="margin:0;white-space:nowrap">식사 구분</span>
+        <span style="font-size:11px;color:#888">클릭 → 식단표 구성 추가 &nbsp;·&nbsp; 드래그 → 순서 변경 &nbsp;·&nbsp; 길게 누르면 수정/삭제</span>
+      </div>
+      <div id="tpl-presets" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"></div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-tpl')">취소</button>
+      <button class="btn btn-primary" onclick="saveTplConfig()">적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 모달: 음식 추가 ── -->
+<div class="overlay" id="m-add">
+  <div class="modal">
+    <h3 id="m-add-title">메뉴 추가</h3>
+    <div id="m-add-sub" style="font-size:13px;color:#888;margin-bottom:12px"></div>
+    <div class="ac-wrap">
+      <input type="text" id="ac-input" placeholder="음식명 입력 또는 검색..."
+        oninput="acUpdate()" onkeydown="acKey(event)" autocomplete="off">
+      <div class="ac-drop" id="ac-drop"></div>
+    </div>
+    <label>카테고리 (신규 등록 시)</label>
+    <select id="ac-cat">
+      <option value="">선택 안 함</option>
+      <option>주식</option><option>국/찌개</option><option>반찬</option>
+      <option>김치</option><option>후식/간식</option><option>음료</option><option>기타</option>
+    </select>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-add')">취소</button>
+      <button class="btn btn-primary" onclick="commitAddFood()">추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 모달: 음식 정보 ── -->
+<div class="overlay" id="m-info">
+  <div class="modal">
+    <h3 id="m-info-name"></h3>
+    <div id="m-info-stats"></div>
+    <div class="recent-list" id="m-info-recent"></div>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-info')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 모달: 신규 음식 등록 ── -->
+<div class="overlay" id="m-newfood">
+  <div class="modal">
+    <h3>새 음식 등록</h3>
+    <label>음식명</label>
+    <input type="text" id="nf-name" placeholder="예: 된장찌개">
+    <label>카테고리</label>
+    <select id="nf-cat">
+      <option value="">선택 안 함</option>
+      <option>주식</option><option>국/찌개</option><option>반찬</option>
+      <option>김치</option><option>후식/간식</option><option>음료</option><option>기타</option>
+    </select>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-newfood')">취소</button>
+      <button class="btn btn-primary" onclick="saveNewFood()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 모달: 음식 수정 ── -->
+<div class="overlay" id="m-editfood">
+  <div class="modal">
+    <h3>음식 수정</h3>
+    <input type="hidden" id="ef-id">
+    <label>음식명</label>
+    <input type="text" id="ef-name">
+    <label>카테고리</label>
+    <select id="ef-cat">
+      <option value="">선택 안 함</option>
+      <option>주식</option><option>국/찌개</option><option>반찬</option>
+      <option>김치</option><option>후식/간식</option><option>음료</option><option>기타</option>
+    </select>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-editfood')">취소</button>
+      <button class="btn btn-primary" onclick="saveEditFood()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 모달: 식단표 보기 ── -->
+<div class="overlay" id="m-view">
+  <div class="modal wide">
+    <h3 id="m-view-title"></h3>
+    <div class="modal-scroll" style="margin:14px 0"><div id="m-view-body"></div></div>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="closeModal('m-view')">닫기</button>
+      <button class="btn btn-primary" onclick="loadPlanToEditor()">편집으로 불러오기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 미리보기 팝업 ── -->
+<div id="preview-popup">
+  <div id="preview-panel">
+    <div id="preview-topbar">
+      <span>미리보기</span>
+      <button class="btn btn-success" id="btn-export-tpl" onclick="exportWithTemplate()" style="display:none">↓ 양식으로 내보내기</button>
+      <button class="btn btn-primary" id="btn-export-html" onclick="onExportClick()">↓ 내보내기</button>
+      <button class="btn btn-gray" id="btn-tplmap-open" onclick="openTmFlow()">📋 기준양식 등록</button>
+      <button class="btn btn-gray" id="btn-tplmap-del" onclick="deleteTmMap()" style="display:none;color:#e53935">삭제</button>
+      <button class="btn btn-gray" onclick="closePreview()">✕</button>
+    </div>
+    <div id="preview-scroll"></div>
+  </div>
+</div>
+
+<!-- ── 카테고리 컨텍스트 메뉴 ── -->
+<div id="cat-ctx">
+  <div class="cat-ctx-item" onclick="renameCatStart()">수정</div>
+  <div class="cat-ctx-item" style="color:#c62828" onclick="deleteCat()">삭제</div>
+</div>
+
+<!-- ── 프리셋 컨텍스트 메뉴 ── -->
+<div id="preset-ctx">
+  <div class="cat-ctx-item" onclick="closePresetCtx();tplRenamePreset(_presetCtxName)">수정</div>
+  <div class="cat-ctx-item" style="color:#c62828" onclick="closePresetCtx();tplDelPreset(_presetCtxName)">삭제</div>
+</div>
+
+<!-- ── 공용 확인 팝업 ── -->
+<div id="confirm-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:4000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:28px 28px 20px;max-width:360px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2)">
+    <div id="confirm-msg" style="font-size:14px;color:#333;line-height:1.6;margin-bottom:20px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-gray" onclick="closeConfirm()">취소</button>
+      <button class="btn btn-warn" id="confirm-ok-btn" onclick="doConfirm()">삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 음식 가져오기 팝업 ── -->
+<div id="fi-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:4500;align-items:center;justify-content:center">
+  <div id="fi-panel">
+    <div id="fi-topbar">
+      <span style="font-size:15px;font-weight:700;color:#1e3a5f">메뉴 등록</span>
+      <span id="fi-filename" style="font-size:12px;color:#888;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <span style="font-size:12px;color:#555;white-space:nowrap">기준시트</span>
+      <select id="fi-sheet-sel" class="fp-input" style="width:220px;padding:4px 8px;font-size:13px" onchange="onFiSheetChange()"></select>
+      <span style="flex:1"></span>
+      <button class="btn btn-gray" onclick="closeFoodImport()">취소</button>
+      <button class="btn btn-primary" id="fi-ok-btn" onclick="confirmFoodImport()">등록</button>
+    </div>
+    <div style="display:flex;align-items:center;padding:7px 18px;background:#fffde7;border-bottom:1px solid #e8ecf2;flex-shrink:0;gap:12px">
+      <span style="font-size:12px;color:#7a6500;flex:1">행을 클릭 또는 드래그로 선택하고 분류해주세요. 식사구분 &gt; 양식 설정, 카테고리 &gt; 음식 메뉴 관리에서 지정할 수 있습니다.</span>
+      <button id="fi-restore-cols-btn" class="btn btn-gray btn-sm" onclick="restoreFiCols()" style="display:none">열 복원</button>
+      <button class="btn btn-gray btn-sm" onclick="toggleFiAllRows()">전체선택</button>
+    </div>
+    <div id="fi-table-wrap" style="flex:1;overflow:auto;min-height:0"></div>
+  </div>
+</div>
+
+<!-- ── 필터 팝업 ── -->
+<div id="pf-filter-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:4000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:24px 24px 18px;width:300px;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <span style="font-size:15px;font-weight:700;color:#1e3a5f">필터</span>
+      <button class="btn btn-gray" style="padding:4px 10px;font-size:13px" onclick="clearPfFilter()">초기화</button>
+    </div>
+    <div class="fp-row">
+      <label class="fp-label">업로드 날짜</label>
+      <input type="date" id="fp-date" class="fp-input">
+    </div>
+    <div class="fp-row" style="margin-bottom:20px">
+      <label class="fp-label">파일명</label>
+      <select id="fp-file" class="fp-input">
+        <option value="">전체</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-gray" onclick="closePfFilter()">취소</button>
+      <button class="btn btn-primary" onclick="applyPfFilter()">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 음식 필터 팝업 ── -->
+<div id="food-filter-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:4000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:24px 24px 18px;width:300px;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <span style="font-size:15px;font-weight:700;color:#1e3a5f">필터</span>
+      <button class="btn btn-gray" style="padding:4px 10px;font-size:13px" onclick="clearFoodFilter()">초기화</button>
+    </div>
+    <div class="fp-row" style="margin-bottom:20px">
+      <label class="fp-label">카테고리</label>
+      <select id="ff-cat" class="fp-input"><option value="">전체</option></select>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-gray" onclick="closeFoodFilter()">취소</button>
+      <button class="btn btn-primary" onclick="applyFoodFilter()">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 기준양식 미등록 안내창 ── -->
+<div id="tm-warn-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3100;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:28px 28px 20px;max-width:380px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2)">
+    <div style="font-size:15px;font-weight:600;color:#1e3a5f;margin-bottom:10px">기준 양식 미등록</div>
+    <div style="font-size:13px;color:#555;line-height:1.6;margin-bottom:20px">기준 양식이 등록되어 있지 않습니다.<br>회사 양식에 맞춰 내보내려면 기준 양식을 먼저 등록해주세요.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-gray" onclick="closeTmWarn();exportFromPreview()">무시하고 내보내기</button>
+      <button class="btn btn-primary" onclick="closeTmWarn();openTmFlow()">기준 양식 등록</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 기준양식 매핑 모달 ── -->
+<input type="file" id="tm-file-input" accept=".xlsx,.xls" style="display:none" onchange="onTmFile(event)">
+<div class="overlay" id="m-tplmap" style="z-index:3000">
+  <div class="tm-panel">
+    <div id="tm-topbar">
+      <span id="tm-topbar-title">기준 양식 셀 매핑</span>
+      <span style="flex:1"></span>
+      <span id="tm-progress" style="font-size:12px;color:#888"></span>
+      <button class="btn btn-gray" id="tm-undo-btn" onclick="undoTmStep()" style="display:none">← 이전</button>
+      <button class="btn btn-gray" onclick="closeModal('m-tplmap')">취소</button>
+      <button class="btn btn-primary" id="tm-done-btn" onclick="saveTmMap()" style="display:none">설정 완료</button>
+    </div>
+    <div id="tm-body">
+      <div id="tm-steps-panel"></div>
+      <div id="tm-scroll">
+        <div id="tm-step-banner"><div class="tm-banner-num"></div><div class="tm-banner-txt"></div></div>
+        <div id="tm-table-wrap"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const SK = { foods: 'nf_foods', plans: 'nf_plans' };
+const lf = () => JSON.parse(localStorage.getItem(SK.foods) || '[]');
+const sf = d => localStorage.setItem(SK.foods, JSON.stringify(d));
+const lp = () => JSON.parse(localStorage.getItem(SK.plans) || '[]');
+const sp = d => localStorage.setItem(SK.plans, JSON.stringify(d));
+
+// ── WEEK ──────────────────────────────────────────────────────────
+let wkOff = 0;
+
+function weekDates(off = wkOff) {
+  const n = new Date(), dow = n.getDay();
+  const mon = new Date(n);
+  mon.setDate(n.getDate() - (dow === 0 ? 6 : dow - 1) + off * 7);
+  return Array.from({length: 7}, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+}
+
+function dk(d) { return d.toISOString().slice(0, 10); }
+
+function fmtDate(d) { return `${d.getMonth()+1}/${d.getDate()}`; }
+
+function fmtWeek(dates) {
+  const mon = dates[0], sun = dates[6];
+  const y = mon.getFullYear(), m = mon.getMonth() + 1;
+  const ey = sun.getFullYear(), em = sun.getMonth() + 1;
+  const suffix = (ey !== y || em !== m)
+    ? `${em}월 ${sun.getDate()}일`
+    : `${sun.getDate()}일`;
+  return `${y}년 ${m}월 ${mon.getDate()}일 - ${suffix}`;
+}
+
+function isToday(d) { return dk(d) === dk(new Date()); }
+
+// ── MEAL TYPES ────────────────────────────────────────────────────
+const MEAL_TYPES = ['조식','중식','석식','야식','간식','오전간식','오후간식'];
+let activeMeal = '중식';
+
+function renderMealTabs() {
+  document.getElementById('meal-tabs').innerHTML =
+    MEAL_TYPES.map(t =>
+      `<button class="meal-tab ${t===activeMeal?'active':''}" onclick="pickMeal('${t}')">${t}</button>`
+    ).join('') +
+    `<button class="meal-tab" style="border-style:dashed" onclick="addCustomMealType()">+ 직접입력</button>`;
+}
+
+function pickMeal(t) { activeMeal = t; renderMealTabs(); renderGrid(); }
+
+function addCustomMealType() {
+  const t = prompt('식단 유형 이름:')?.trim();
+  if (!t) return;
+  if (!MEAL_TYPES.includes(t)) MEAL_TYPES.push(t);
+  activeMeal = t;
+  renderMealTabs();
+  renderGrid();
+}
+
+// ── PLAN CRUD ─────────────────────────────────────────────────────
+function planKey() {
+  return `${dk(weekDates()[0])}_${activeMeal}`;
+}
+
+function getPlan(key) {
+  return lp().find(p => p.key === (key || planKey())) || null;
+}
+
+function upsertPlan(plan) {
+  const plans = lp();
+  const idx = plans.findIndex(p => p.key === plan.key);
+  if (idx >= 0) plans[idx] = plan; else plans.push(plan);
+  sp(plans);
+}
+
+function ensurePlan() {
+  let plan = getPlan();
+  if (!plan) {
+    plan = { key: planKey(), weekStart: dk(weekDates()[0]), type: activeMeal, days: {}, savedAt: dk(new Date()) };
+    upsertPlan(plan);
+  }
+  return plan;
+}
+
+function dayFoods(plan, dateStr) {
+  return plan?.days?.[dateStr] || [];
+}
+
+// ── CALENDAR PICKER ───────────────────────────────────────────────
+let calY, calM, calCurMode = 'days', calYBase;
+
+function toggleCal() {
+  const pop = document.getElementById('cal-pop');
+  if (pop.classList.contains('open')) { pop.classList.remove('open'); return; }
+  const dates = weekDates();
+  calY = dates[0].getFullYear();
+  calM = dates[0].getMonth();
+  calYBase = calY - 5;
+  calCurMode = 'days';
+  renderCal();
+  pop.classList.add('open');
+}
+
+function renderCal() {
+  document.getElementById('cal-y-lbl').textContent = `${calY}년`;
+  document.getElementById('cal-m-lbl').textContent = `${calM + 1}월`;
+  document.getElementById('cal-days').style.display   = calCurMode === 'days'  ? '' : 'none';
+  document.getElementById('cal-years').style.display  = calCurMode === 'year'  ? '' : 'none';
+  document.getElementById('cal-months').style.display = calCurMode === 'month' ? '' : 'none';
+  if (calCurMode === 'days')  renderCalDays();
+  if (calCurMode === 'year')  renderCalYears();
+  if (calCurMode === 'month') renderCalMonths();
+}
+
+function renderCalDays() {
+  const firstDay = new Date(calY, calM, 1);
+  const dow = firstDay.getDay();
+  const firstMon = new Date(firstDay);
+  firstMon.setDate(1 - (dow === 0 ? 6 : dow - 1));
+
+  const selMonStr = dk(weekDates()[0]);
+  const todayStr  = dk(new Date());
+
+  let html = '';
+  for (let w = 0; w < 6; w++) {
+    const wMon = new Date(firstMon);
+    wMon.setDate(firstMon.getDate() + w * 7);
+    const wSun = new Date(wMon); wSun.setDate(wMon.getDate() + 6);
+    // skip row if entirely outside current month on both sides
+    if (wMon.getMonth() > calM && wMon.getFullYear() >= calY) break;
+    const isSel = dk(wMon) === selMonStr;
+    html += `<div class="cal-week ${isSel ? 'sel' : ''}" onclick="calPickWeek('${dk(wMon)}')">`;
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(wMon); day.setDate(wMon.getDate() + d);
+      const inM = day.getMonth() === calM && day.getFullYear() === calY;
+      const isT = dk(day) === todayStr;
+      html += `<div class="cal-day ${!inM ? 'cal-other' : ''} ${isT ? 'cal-today' : ''}">${day.getDate()}</div>`;
+    }
+    html += '</div>';
+  }
+  document.getElementById('cal-days-grid').innerHTML = html;
+}
+
+function renderCalYears() {
+  let html = '';
+  for (let y = calYBase; y < calYBase + 12; y++) {
+    html += `<div class="cal-pick-item ${y === calY ? 'act' : ''}" onclick="calPickYear(${y})">${y}</div>`;
+  }
+  document.getElementById('cal-years-grid').innerHTML = html;
+}
+
+function renderCalMonths() {
+  const names = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  document.getElementById('cal-months-grid').innerHTML = names.map((n, i) =>
+    `<div class="cal-pick-item ${i === calM ? 'act' : ''}" onclick="calPickMonth(${i})">${n}</div>`
+  ).join('');
+}
+
+function calNav(dir) {
+  if (calCurMode === 'year') { calYBase += dir * 12; }
+  else if (calCurMode === 'month') { calY += dir; }
+  else {
+    calM += dir;
+    if (calM < 0) { calM = 11; calY--; }
+    if (calM > 11) { calM = 0; calY++; }
+  }
+  renderCal();
+}
+
+function calMode(m) { calCurMode = m; renderCal(); }
+function calPickYear(y) { calY = y; calYBase = y - 5; calCurMode = 'days'; renderCal(); }
+function calPickMonth(m) { calM = m; calCurMode = 'days'; renderCal(); }
+
+function calPickWeek(monStr) {
+  const mon = new Date(monStr + 'T12:00:00');
+  const todayMon = weekDates(0)[0];
+  wkOff = Math.round((mon - todayMon) / (7 * 86400000));
+  document.getElementById('cal-pop').classList.remove('open');
+  renderGrid();
+}
+
+// 달력 외부 클릭 시 닫기
+document.addEventListener('click', e => {
+  if (!e.target.closest('.cal-anchor')) {
+    document.getElementById('cal-pop')?.classList.remove('open');
+  }
+});
+
+// ── TEMPLATE CONFIG ───────────────────────────────────────────────
+const TPL_KEY = 'nf_tpl';
+const ROW_COLORS = [
+  { c: '',        label: '없음',   bg: '#fff',    border: '#ccc' },
+  { c: '#fffde7', label: '노랑',   bg: '#fffde7', border: '#f9e' },
+  { c: '#e8f5e9', label: '초록',   bg: '#e8f5e9', border: '#c8e' },
+  { c: '#e3f2fd', label: '파랑',   bg: '#e3f2fd', border: '#be9' },
+  { c: '#fce4ec', label: '분홍',   bg: '#fce4ec', border: '#f9d' },
+  { c: '#fff3e0', label: '주황',   bg: '#fff3e0', border: '#fd9' },
+  { c: '#f3e5f5', label: '보라',   bg: '#f3e5f5', border: '#dbc' },
+];
+
+function getTpl() {
+  const raw = JSON.parse(localStorage.getItem(TPL_KEY) || 'null');
+  const normMeal = m => typeof m === 'string'
+    ? { name: m, color: '', span: false, standalone: false, gridMarker: false }
+    : { name: m.name, color: m.color || '', span: !!m.span, standalone: !!m.standalone, gridMarker: !!m.gridMarker, count: m.count || 1, textRow: !!m.textRow };
+  const def = { dateRow: true, dateFmt: 'mm/dd' };
+  if (!raw) return { meals: [{ name: '중식', color: '', span: false, standalone: false }], days: [0,1,2,3,4,5,6], ...def };
+  if (Array.isArray(raw)) return { meals: raw.map(normMeal), days: [0,1,2,3,4,5,6], ...def };
+  return { meals: (raw.meals || []).map(normMeal), days: raw.days || [0,1,2,3,4,5,6], dateRow: !!raw.dateRow, dateFmt1: raw.dateFmt1 || 'ddd', dateFmt: raw.dateFmt || 'mm/dd' };
+}
+function setTpl(obj) { localStorage.setItem(TPL_KEY, JSON.stringify(obj)); }
+
+let tplSortable = null;
+let tplGrpSortables = [];
+let presetSortable = null;
+const PRESETS_KEY = 'nf_presets';
+const DEFAULT_PRESETS = ['조식','중식','석식'];
+function getPresets() { return JSON.parse(localStorage.getItem(PRESETS_KEY) || 'null') ?? [...DEFAULT_PRESETS]; }
+function savePresets(arr) { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); }
+
+function openTplModal() {
+  const tpl = getTpl();
+  renderTplRows(tpl.meals);
+  renderTplPresets();
+
+  const DOW_LABELS = ['월','화','수','목','금','토','일'];
+  const DOW_CLS    = ['','','','','','sat','sun'];
+  document.getElementById('tpl-days').innerHTML = DOW_LABELS.map((lbl, i) =>
+    `<label class="day-tog ${DOW_CLS[i]}">
+      <input type="checkbox" value="${i}" ${tpl.days.includes(i) ? 'checked' : ''}>
+      <span>${lbl}</span>
+    </label>`
+  ).join('');
+
+  document.getElementById('tpl-date-row').checked = tpl.dateRow;
+  tplToggleDateRow();
+  document.getElementById('tpl-date-fmt1').value = tpl.dateFmt1 || 'ddd';
+  document.getElementById('tpl-date-fmt').value = tpl.dateFmt || 'mm/dd';
+
+  openModal('m-tpl');
+}
+
+function tplToggleDateRow() {
+  const on = document.getElementById('tpl-date-row').checked;
+  const fmt1 = document.getElementById('tpl-date-fmt1');
+  const fmt2 = document.getElementById('tpl-date-fmt');
+  if (on) {
+    fmt1.value = fmt2.value;
+    fmt2.value = '';
+  } else {
+    fmt2.value = fmt1.value;
+    fmt1.value = '';
+  }
+  fmt1.style.display = on ? '' : 'none';
+  document.getElementById('tpl-fmt1-lbl').style.display = on ? '' : 'none';
+  const fmt2Row = document.getElementById('tpl-fmt2-row');
+  fmt2Row.style.display = on ? 'flex' : 'none';
+  if (on) {
+    fmt2Row.appendChild(fmt2);
+  } else {
+    document.getElementById('tpl-fmt-line1').appendChild(fmt2);
+  }
+}
+
+function renderTplPresets() {
+  const container = document.getElementById('tpl-presets');
+  container.innerHTML =
+    getPresets().map(p =>
+      `<div class="tpl-pw" data-name="${esc(p)}"
+        onmousedown="presetLpStart(event,'${esc(p)}')"
+        onmouseup="presetLpCancel()" onmouseleave="presetLpCancel()"
+        onclick="if(_presetLpFired){_presetLpFired=false;}else{tplAddRow('${esc(p)}')}"
+>
+        <span class="tpl-pname">${p}</span>
+      </div>`
+    ).join('') +
+    `<button class="tpl-padd" onclick="tplNewPreset()">+</button>`;
+
+  if (presetSortable) presetSortable.destroy();
+  presetSortable = Sortable.create(container, {
+    animation: 140,
+    draggable: '.tpl-pw',
+    onStart: () => presetLpCancel(),
+    onEnd: () => {
+      const names = [...container.querySelectorAll('.tpl-pw')].map(el => el.dataset.name);
+      savePresets(names);
+    }
+  });
+}
+
+function tplRenamePreset(name) {
+  const newName = prompt('프리셋 이름 수정:', name)?.trim();
+  if (!newName || newName === name) return;
+  const presets = getPresets();
+  if (presets.includes(newName)) { toast('이미 존재하는 이름입니다'); return; }
+  const idx = presets.indexOf(name);
+  if (idx === -1) return;
+  presets[idx] = newName;
+  savePresets(presets);
+
+  // DOM 현재 상태에서 이름 변경 후 재렌더
+  const meals = getTplRowsFromDOM();
+  meals.forEach(m => { if (m.name === name) m.name = newName; });
+  const tpl = getTpl();
+  setTpl({ ...tpl, meals });
+  renderTplRows(meals);
+
+  sp(lp().map(p => {
+    if (p.type !== name) return p;
+    const u = { ...p, type: newName };
+    if (u.key && u.weekStart) u.key = `${u.weekStart}_${newName}`;
+    return u;
+  }));
+
+  sf(lf().map(f => f.mealType === name ? { ...f, mealType: newName } : f));
+
+  if (activeMeal === name) activeMeal = newName;
+  renderTplPresets();
+  renderGrid();
+  renderMealBar();
+  renderFoodTbl();
+}
+
+function tplDelPreset(name) {
+  if (!confirm(`"${name}" 프리셋을 삭제하시겠습니까?`)) return;
+  savePresets(getPresets().filter(p => p !== name));
+
+  const tpl = getTpl();
+  tpl.meals = tpl.meals.filter(m => m.name !== name);
+  setTpl(tpl);
+
+  sp(lp().filter(p => p.type !== name));
+
+  sf(lf().map(f => f.mealType === name ? { ...f, mealType: '' } : f));
+
+  if (activeMeal === name) activeMeal = getPresets()[0] || '';
+  renderTplRows(getTpl().meals);
+  renderTplPresets();
+  renderGrid();
+  renderMealBar();
+  renderFoodTbl();
+}
+
+function tplNewPreset() {
+  const name = prompt('새 프리셋 이름:')?.trim();
+  if (!name) return;
+  const presets = getPresets();
+  if (!presets.includes(name)) presets.push(name);
+  savePresets(presets);
+  renderTplPresets();
+}
+
+function renderTplRows(meals) {
+  const itemHtml = m => {
+    const cnt = m.count || 1;
+    return `<div class="tpl-item" data-color="${m.color||''}" data-span="${m.span?'1':''}" data-standalone="${m.standalone?'1':''}" data-count="${cnt}" data-textrow="${m.textRow?'1':''}">
+      <span class="tpl-drag">⠿</span>
+      <span class="tpl-name-show">${esc(m.name)}</span>
+      ${m.standalone || m.textRow ? '' : `
+        <span style="font-size:12px;color:#666;white-space:nowrap">메뉴 수</span>
+        <div class="count-step">
+          <button onclick="stepCount(this,-1)">−</button>
+          <span>${cnt}</span>
+          <button onclick="stepCount(this,1)">+</button>
+        </div>
+        <button class="span-btn${m.span?' active':''}" onclick="this.classList.toggle('active');this.closest('.tpl-item').dataset.span=this.classList.contains('active')?'1':''">셀병합</button>
+      `}
+      <button class="tpl-row-del" onclick="tplDelRow(this)" title="삭제">✕</button>
+    </div>`;
+  };
+
+  const blocks = buildBlocks(meals);
+  if (!blocks.some(b => b.type === 'grid')) blocks.unshift({ type: 'grid', meals: [] });
+  const list = document.getElementById('tpl-list');
+
+  const emptyMsg = `<div style="padding:8px 4px;text-align:center;color:#777;font-size:12px">아래 프리셋을 눌러 행을 추가하세요</div>`;
+
+  list.innerHTML = blocks.map(block =>
+    block.type === 'text'
+      ? itemHtml(block.meal)
+      : `<div class="tpl-grp">
+          <div class="tpl-grp-body">${block.meals.length ? block.meals.map(m => itemHtml(m)).join('') : emptyMsg}</div>
+        </div>`
+  ).join('');
+
+  if (tplSortable) tplSortable.destroy();
+  tplGrpSortables.forEach(s => s.destroy());
+  tplGrpSortables = [];
+
+  list.querySelectorAll('.tpl-grp-body').forEach(body => {
+    tplGrpSortables.push(Sortable.create(body, { animation: 140, handle: '.tpl-drag' }));
+  });
+}
+
+function tplAddRow(name, span = false, standalone = false, textRow = false) {
+  const meals = getTplRowsFromDOM();
+  const newMeal = { name, color: '', span, standalone, gridMarker: false, textRow };
+  if (standalone) {
+    meals.push(newMeal);
+  } else {
+    // 기존 grid 블록 위치에 삽입 (끝에 push하면 standalone 뒤로 밀려 2개 그룹 생성됨)
+    let insertIdx = meals.length;
+    for (let i = meals.length - 1; i >= 0; i--) {
+      if (meals[i].gridMarker) { insertIdx = i; break; }
+      if (!meals[i].standalone) { insertIdx = i + 1; break; }
+    }
+    meals.splice(insertIdx, 0, newMeal);
+  }
+  renderTplRows(meals);
+}
+
+function tplDelRow(btn) {
+  const item = btn.closest('.tpl-item');
+  const grpBody = item.closest('.tpl-grp-body');
+  item.remove();
+  if (grpBody && !grpBody.querySelector('.tpl-item'))
+    grpBody.innerHTML = `<div style="padding:8px 4px;text-align:center;color:#777;font-size:12px">아래 프리셋을 눌러 행을 추가하세요</div>`;
+}
+
+
+function rcPick(el, e) {
+  e && e.stopPropagation();
+  el.closest('.row-colors').querySelectorAll('.rc').forEach(d => d.classList.remove('sel'));
+  el.classList.add('sel');
+  const item = el.closest('.tpl-item');
+  item.dataset.color = el.dataset.c;
+  const pick = item.querySelector('.color-pick');
+  const trig = pick.querySelector(':scope > .rc');
+  trig.style.background = el.style.background;
+  trig.dataset.c = el.dataset.c;
+  pick.classList.remove('open');
+}
+
+function stepCount(btn, dir) {
+  const item = btn.closest('.tpl-item');
+  const sp = item.querySelector('.count-step span');
+  const v = Math.max(1, Math.min(20, parseInt(sp.textContent) + dir));
+  sp.textContent = v;
+  item.dataset.count = v;
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.color-pick'))
+    document.querySelectorAll('.color-pick.open').forEach(p => p.classList.remove('open'));
+});
+
+function getTplRowsFromDOM() {
+  const result = [];
+  document.querySelectorAll('#tpl-list > *').forEach(el => {
+    if (el.classList.contains('tpl-grp')) {
+      const rows = [...el.querySelectorAll('.tpl-item')].map(item => ({
+        name: item.querySelector('.tpl-name-show').textContent.trim(),
+        color: item.dataset.color || '',
+        span: item.dataset.span === '1',
+        count: parseInt(item.dataset.count) || 1,
+        textRow: item.dataset.textrow === '1',
+        standalone: false,
+        gridMarker: false
+      })).filter(m => m.name);
+      if (rows.length) result.push(...rows);
+      else result.push({ name: '__grid__', gridMarker: true, color: '', span: false, standalone: false });
+    } else if (el.classList.contains('tpl-item')) {
+      result.push({
+        name: el.querySelector('.tpl-name-show').textContent.trim(),
+        color: el.dataset.color || '',
+        span: false,
+        standalone: true,
+        gridMarker: false
+      });
+    }
+  });
+  return result.filter(m => m.name || m.gridMarker);
+}
+
+function saveTplConfig() {
+  const meals = getTplRowsFromDOM();
+  if (!meals.length) { toast('행을 최소 1개 추가하세요'); return; }
+
+  const days = [...document.querySelectorAll('#tpl-days input:checked')]
+    .map(el => parseInt(el.value));
+  if (!days.length) { toast('요일을 최소 1개 선택하세요'); return; }
+
+  const dateRow = document.getElementById('tpl-date-row').checked;
+  const dateFmt1 = document.getElementById('tpl-date-fmt1').value.trim() || 'ddd';
+  const dateFmt = document.getElementById('tpl-date-fmt').value.trim() || 'mm/dd';
+  setTpl({ meals, days, dateRow, dateFmt1, dateFmt });
+  closeModal('m-tpl');
+  renderGrid();
+  toast('양식 설정 저장됨');
+}
+
+// ── PLAN PER MEAL TYPE ────────────────────────────────────────────
+function getPlanFor(mealType) {
+  const key = `${dk(weekDates()[0])}_${mealType}`;
+  return lp().find(p => p.key === key) || null;
+}
+
+function ensurePlanFor(mealType) {
+  const plans = lp();
+  const weekStart = dk(weekDates()[0]);
+  const key = `${weekStart}_${mealType}`;
+  let plan = plans.find(p => p.key === key);
+  if (!plan) {
+    plan = { key, weekStart, type: mealType, days: {}, savedAt: dk(new Date()) };
+    plans.push(plan);
+    sp(plans);
+  }
+  return plan;
+}
+
+// ── GRID RENDER ───────────────────────────────────────────────────
+let sortables = [];
+
+function buildBlocks(meals) {
+  const hasRealGrid = meals.some(m => !m.standalone && !m.gridMarker);
+  const blocks = [];
+  let cur = [];
+  for (const m of meals) {
+    if (m.standalone) {
+      if (cur.length) { blocks.push({ type: 'grid', meals: cur }); cur = []; }
+      blocks.push({ type: 'text', meal: m });
+    } else if (m.gridMarker) {
+      // 실제 행이 없을 때만 위치 마커로 빈 그리드 블록 생성
+      if (!hasRealGrid) blocks.push({ type: 'grid', meals: [] });
+    } else {
+      cur.push(m);
+    }
+  }
+  if (cur.length) blocks.push({ type: 'grid', meals: cur });
+  return blocks;
+}
+
+function renderGrid() {
+  const allDates = weekDates();
+  const tpl = getTpl();
+  const dates = allDates.filter((d, i) => tpl.days.includes(i) && (filterState.days.size === 0 || filterState.days.has(dk(d))));
+
+  document.getElementById('wk-title').textContent = fmtWeek(allDates);
+
+  const cols = `56px 78px repeat(${dates.length}, minmax(0, 1fr))`;
+  const minW = `${56 + 78 + dates.length * 100}px`;
+  const DOW = ['월','화','수','목','금','토','일'];
+  const dowColor = i => i === 5 ? 'color:#1565c0' : i === 6 ? 'color:#ef5350' : 'color:#444';
+
+  const dateFmt1 = tpl.dateFmt1 || 'ddd';
+  const dateFmt  = tpl.dateFmt  || 'mm/dd';
+  const DOW_KR   = ['일','월','화','수','목','금','토'];
+  const fmtD = (d, fmt) => {
+    const y = d.getFullYear(), mo = d.getMonth()+1, dy = d.getDate();
+    const mm = String(mo).padStart(2,'0'), dd = String(dy).padStart(2,'0');
+    return fmt
+      .replace('dddd', DOW_KR[d.getDay()]+'요일')
+      .replace('yyyy', y).replace('yy', String(y).slice(-2))
+      .replace('mm', mm).replace('m', mo)
+      .replace('ddd', DOW_KR[d.getDay()]).replace('dd', dd).replace('d', dy);
+  };
+
+  const hdrHtml = tpl.dateRow
+    ? `<div class="grid-head" style="display:contents"><div style="color:#444;font-weight:700;font-size:10px;grid-row:span 2;border-bottom:1px solid #9dafc4">식사구분</div><div style="color:#444;font-weight:700;font-size:10px;grid-row:span 2;border-bottom:1px solid #9dafc4">카테고리</div>${
+        dates.map(d => {
+          const di = allDates.indexOf(d);
+          return `<div data-date="${dk(d)}" style="${dowColor(di)};font-weight:700">${fmtD(d, dateFmt1)}</div>`;
+        }).join('')
+      }</div>` +
+      `<div class="grid-subhd" style="display:contents">${
+        dates.map(d => {
+          const di = allDates.indexOf(d);
+          return `<div data-date="${dk(d)}" style="${dowColor(di)};font-weight:700">${fmtD(d, dateFmt)}</div>`;
+        }).join('')
+      }</div>`
+    : `<div class="grid-head grid-head-solo" style="display:contents"><div style="color:#444;font-weight:700;font-size:10px">식사구분</div><div style="color:#444;font-weight:700;font-size:10px">카테고리</div>${
+        dates.map(d => {
+          const di = allDates.indexOf(d);
+          return `<div data-date="${dk(d)}" style="${dowColor(di)};font-weight:700">${fmtD(d, dateFmt)}</div>`;
+        }).join('')
+      }</div>`;
+
+  const fdb = lf();
+  sortables.forEach(s => s.destroy());
+  sortables = [];
+
+  const weekStart = dk(weekDates()[0]);
+  const blocks = buildBlocks(tpl.meals);
+  if (!blocks.some(b => b.type === 'grid')) blocks.unshift({ type: 'grid', meals: [] });
+
+  // Apply locked foods to current week's plans before rendering
+  const locks = getLocks();
+  blocks.forEach(block => {
+    if (block.type !== 'grid') return;
+    block.meals.forEach(meal => {
+      if (meal.textRow || meal.standalone) return;
+      const mealLocks = locks[meal.name] || {};
+      if (!Object.keys(mealLocks).length) return;
+      const plan = ensurePlanFor(meal.name);
+      let changed = false;
+      const getLockId = v => v && typeof v === 'object' ? v.id : v;
+      const getLockSrc = v => v && typeof v === 'object' ? v.src : 'auto';
+      const applyLock = (arr, srcArr, slotIdx, lockVal) => {
+        const foodId = getLockId(lockVal);
+        const src = getLockSrc(lockVal);
+        while (arr.length <= slotIdx) arr.push(null);
+        while (srcArr.length <= slotIdx) srcArr.push(null);
+        if (!arr[slotIdx]) { arr[slotIdx] = foodId; srcArr[slotIdx] = src; changed = true; }
+      };
+      if (!plan.sources) plan.sources = {};
+      if (meal.span) {
+        if (!plan.days['_shared']) plan.days['_shared'] = [];
+        if (!plan.sources['_shared']) plan.sources['_shared'] = [];
+        Object.entries(mealLocks).forEach(([key, lockVal]) => {
+          const [d, s] = key.split('_');
+          if (d === 's') applyLock(plan.days['_shared'], plan.sources['_shared'], parseInt(s), lockVal);
+        });
+      } else {
+        dates.forEach(d => {
+          const dow = d.getDay(), dateStr = dk(d);
+          if (!plan.days[dateStr]) plan.days[dateStr] = [];
+          if (!plan.sources[dateStr]) plan.sources[dateStr] = [];
+          Object.entries(mealLocks).forEach(([key, lockVal]) => {
+            const [kd, ks] = key.split('_');
+            if (parseInt(kd) === dow && kd !== 's') applyLock(plan.days[dateStr], plan.sources[dateStr], parseInt(ks), lockVal);
+          });
+        });
+      }
+      if (changed) upsertPlan(plan);
+    });
+  });
+
+  document.getElementById('meal-blocks').innerHTML = blocks.map((block, bi) => {
+    if (block.type === 'text') {
+      const m = block.meal;
+      const key = `nf_tb_${weekStart}_${encodeURIComponent(m.name)}`;
+      const content = localStorage.getItem(key) || '';
+      const bgStyle = m.color ? `background:${m.color}` : '';
+      return `<div class="txt-card" style="${bgStyle}">
+        <div class="rich-editor" contenteditable="true" data-ph="내용을 입력하세요..." data-key="${key}" oninput="localStorage.setItem(this.dataset.key,this.innerHTML)">${content}</div>
+      </div>`;
+    }
+
+    if (!block.meals.length) {
+      return `<div class="grid-wrap">
+        <div class="grid grid-hdr" style="grid-template-columns:${cols};min-width:${minW}">${hdrHtml}</div>
+        <div style="padding:18px;text-align:center;color:#aaa;font-size:13px;background:#fff;border-radius:0 0 10px 10px">
+          양식 설정(
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg>
+          양식)에서 프리셋 행을 추가해주세요
+        </div>
+      </div>`;
+    }
+
+    const sep    = `<div style="height:1px;background:#d4d4d4;margin:0 -6px;flex-shrink:0"></div>`;
+    const catSep = `<div style="height:1px;background:#d4d4d4;margin:0 -4px;flex-shrink:0"></div>`;
+    const slotHtml = (ids, cnt, dateStr, mealType, sources, dow) => {
+      const mealLocks = locks[mealType] || {};
+      const getLockId = v => v && typeof v === 'object' ? v.id : v;
+      const isSlotLocked = (i, id) => getLockId(mealLocks[`${dow}_${i}`]) === id;
+      const slotCatIds = filterState.cats.size > 0 ? (getMealCats()[mealType] || []) : null;
+      const isSpan = dateStr === '_shared';
+      const filled = ids.slice(0, cnt).map((id, i) => {
+        if (slotCatIds && !filterState.cats.has(slotCatIds[i])) return '';
+        if (!id) return `<div class="slot-empty" onclick="openAddModal('${dateStr}','${mealType}')"></div>`;
+        return chipHtml(id, fdb, (sources || [])[i], { mealType, dateStr, slotIdx: i, isLocked: isSlotLocked(i, id) });
+      }).filter(s => s !== '');
+      const extra = Array.from({length: Math.max(0, cnt - ids.length)}, (_, i) => {
+        if (slotCatIds && !filterState.cats.has(slotCatIds[(ids.length) + i])) return '';
+        return `<div class="slot-empty" onclick="openAddModal('${dateStr}','${mealType}')"></div>`;
+      }).filter(s => s !== '');
+      const all = [...filled, ...extra];
+      return isSpan ? all.join(sep) : all.join('');
+    };
+
+    const mealCats = getMealCats();
+    const catList = lc();
+    const catOpts = catList.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    const catCell = (mealType, count, rowBg, extraStyle = '') => {
+      const saved = mealCats[mealType] || [];
+      const slotCatIds = filterState.cats.size > 0 ? (mealCats[mealType] || []) : null;
+      const sels = Array.from({length: count}, (_, i) => {
+        if (slotCatIds && !filterState.cats.has(slotCatIds[i])) return '';
+        return `<select class="cat-sel" onchange="setMealCat('${mealType}',${i},this.value)"><option value=""></option>${
+          catList.map(c => `<option value="${c.id}"${saved[i]===c.id?' selected':''}>${c.name}</option>`).join('')
+        }</select>`;
+      }).filter(s => s !== '').join(catSep);
+      return `<div class="cat-col" data-meal="${mealType}" style="${rowBg}${extraStyle}">${sels}</div>`;
+    };
+
+    const bodyHtml = block.meals.filter(meal => {
+      if (meal.textRow || meal.standalone || meal.gridMarker) return true;
+      if (filterState.meals.size > 0 && !filterState.meals.has(meal.name)) return false;
+      if (filterState.cats.size > 0) {
+        const mc = getMealCats()[meal.name] || [];
+        if (!mc.some(cid => filterState.cats.has(cid))) return false;
+      }
+      return true;
+    }).map((meal, mi, arr) => {
+      const { name: mealType, color, span, count = 1, textRow = false } = meal;
+      const plan = getPlanFor(mealType);
+      const rowBg = color ? `background:${color}` : '';
+      const isLastPreset = mi === arr.length - 1;
+      const pt = ';border-top:1px solid #9dafc4';
+      const pb = isLastPreset ? '' : ';border-bottom:1px solid #9dafc4';
+      if (textRow) {
+        const content = localStorage.getItem(`nf_tr_${weekStart}_${encodeURIComponent(mealType)}`) || '';
+        return `<div class="day-label" style="font-size:12px;font-weight:600;${rowBg}${pt}${pb}">${mealType}</div>
+          <div class="cat-col" style="${rowBg}${pt}${pb}"></div>
+          <div class="day-cell span-cell" style="${rowBg}${pt}${pb}" data-date="_shared" data-meal="${mealType}">
+            <div class="rich-editor txt-row-area" contenteditable="true" data-ph="내용을 입력하세요..." data-key="nf_tr_${weekStart}_${encodeURIComponent(mealType)}" oninput="localStorage.setItem(this.dataset.key,this.innerHTML)">${content}</div>
+          </div>`;
+      }
+      if (span) {
+        const ids = dayFoods(plan, '_shared');
+        return `<div class="day-label" style="font-size:12px;font-weight:600;${rowBg}${pt}${pb}">${mealType}</div>
+          ${catCell(mealType, count, rowBg, pt + pb)}
+          <div class="day-cell span-cell" style="${rowBg}${pt}${pb}" data-date="_shared" data-meal="${mealType}">
+            <div class="food-list" data-date="_shared" data-meal="${mealType}" data-count="${count}">${slotHtml(ids, count, '_shared', mealType, plan?.sources?.['_shared'], 's')}</div>
+          </div>`;
+      }
+      {
+        const slotCatIds = filterState.cats.size > 0 ? (mealCats[mealType] || []) : null;
+        const visibleSlots = Array.from({length: count}, (_, si) => si)
+          .filter(si => !slotCatIds || filterState.cats.has(slotCatIds[si]));
+        if (visibleSlots.length === 0) return '';
+        const saved = mealCats[mealType] || [];
+        const mealLocks = locks[mealType] || {};
+        const getLockId = v => v && typeof v === 'object' ? v.id : v;
+        return `<div class="day-label" data-meal="${mealType}" style="grid-column:1;grid-row:span ${visibleSlots.length};font-size:12px;font-weight:600;${rowBg}${pt}${pb}">${mealType}</div>` +
+          visibleSlots.map((si, sii) => {
+            const isLastSlot = sii === visibleSlots.length - 1;
+            const slotPt = sii === 0 ? pt : ';border-top:1px solid #e0e0e0';
+            const slotPb = isLastSlot ? pb : '';
+            const catSel = `<select class="cat-sel" onchange="setMealCat('${mealType}',${si},this.value)"><option value=""></option>${
+              catList.map(c => `<option value="${c.id}"${saved[si]===c.id?' selected':''}>${c.name}</option>`).join('')
+            }</select>`;
+            return `<div class="cat-col-cell" data-meal="${mealType}" style="${rowBg}${slotPt}${slotPb}">${catSel}</div>` +
+              dates.map((d, di) => {
+                const lastCol = di === dates.length - 1 ? ';border-right:none' : '';
+                const dateStr = dk(d);
+                const ids = dayFoods(plan, dateStr);
+                const id = (ids || [])[si];
+                const src = (plan?.sources?.[dateStr] || [])[si];
+                const we = d.getDay() === 0 || d.getDay() === 6;
+                const dow = d.getDay();
+                const isLocked = id ? getLockId(mealLocks[`${dow}_${si}`]) === id : false;
+                const inner = id
+                  ? chipHtml(id, fdb, src, { mealType, dateStr, slotIdx: si, isLocked })
+                  : `<div class="slot-empty" onclick="openAddModal('${dateStr}','${mealType}',${si})"></div>`;
+                return `<div class="day-cell ${isToday(d)?'today-col':''} ${we?'weekend':''}" style="${rowBg}${slotPt}${slotPb}${lastCol}" data-date="${dateStr}" data-meal="${mealType}" data-slot="${si}">
+                  <div class="food-list" data-date="${dateStr}" data-meal="${mealType}" data-slot="${si}">${inner}</div>
+                </div>`;
+              }).join('');
+          }).join('');
+      }
+    }).join('');
+
+    return `<div class="grid-wrap">
+      <div class="grid grid-hdr" style="grid-template-columns:${cols};min-width:${minW}">${hdrHtml}</div>
+      <div class="grid" data-bi="${bi}" style="grid-template-columns:${cols};min-width:${minW}">${bodyHtml}</div>
+    </div>`;
+  }).join('');
+
+  blocks.forEach((block, bi) => {
+    if (block.type !== 'grid') return;
+    const bodyEl = document.querySelector(`.grid[data-bi="${bi}"]`);
+    if (!bodyEl) return;
+    block.meals.forEach(meal => {
+      if (meal.textRow || meal.standalone || meal.gridMarker) return;
+      if (meal.span) {
+        const el = bodyEl.querySelector(`.food-list[data-date="_shared"][data-meal="${meal.name}"]`);
+        if (el) sortables.push(Sortable.create(el, {
+          group: `foods-${meal.name}`,
+          animation: 140,
+          filter: '.slot-empty',
+          ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
+          onEnd: evt => onSortEnd(evt, meal.name)
+        }));
+      } else {
+        const cnt = meal.count || 1;
+        for (let si = 0; si < cnt; si++) {
+          dates.forEach(d => {
+            const el = bodyEl.querySelector(`.food-list[data-date="${dk(d)}"][data-meal="${meal.name}"][data-slot="${si}"]`);
+            if (el) sortables.push(Sortable.create(el, {
+              group: `foods-${meal.name}-${si}`,
+              animation: 140,
+              filter: '.slot-empty',
+              ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
+              onEnd: evt => onSortEnd(evt, meal.name)
+            }));
+          });
+        }
+      }
+    });
+  });
+
+  applyDupCheck();
+  applyFilters();
+}
+
+const filterState = { showAuto:false, showManual:false, days:new Set(), meals:new Set(), cats:new Set() };
+function hasActiveFilter() {
+  return filterState.showAuto||filterState.showManual||filterState.days.size>0||filterState.meals.size>0||filterState.cats.size>0;
+}
+function toggleFilterDropdown() {
+  const dd = document.getElementById('filter-dropdown');
+  const open = dd.style.display === 'block';
+  dd.style.display = open ? 'none' : 'block';
+  if (!open) buildFilterDropdown();
+}
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('btn-filter')?.parentElement;
+  if (wrap && !wrap.contains(e.target)) {
+    const dd = document.getElementById('filter-dropdown');
+    if (dd) dd.style.display = 'none';
+  }
+});
+function buildFilterDropdown() {
+  const DOW = ['일','월','화','수','목','금','토'];
+  const allD = weekDates();
+  const tpl = getTpl();
+  const dates = allD.filter((_, i) => tpl.days.includes(i));
+  const meals = tpl.meals.filter(m => !m.textRow && !m.standalone && !m.gridMarker);
+  const usedCatIds = new Set(Object.values(getMealCats()).flat().filter(Boolean));
+  const cats = lc().filter(c => usedCatIds.has(c.id));
+  const chk = on => `<span class="filter-chk${on?' filter-chk-on':''}">✓</span>`;
+  document.getElementById('fi-days-sub').innerHTML = dates.map(d => {
+    const ds = dk(d); const on = filterState.days.has(ds);
+    return `<div class="filter-sub-row" onclick="toggleFilterDay('${ds}')">${chk(on)}${DOW[d.getDay()]}요일</div>`;
+  }).join('');
+  document.getElementById('fi-meals-sub').innerHTML = meals.map(m => {
+    const on = filterState.meals.has(m.name);
+    return `<div class="filter-sub-row" onclick="toggleFilterMeal('${m.name}')">${chk(on)}${m.name}</div>`;
+  }).join('');
+  document.getElementById('fi-cats-sub').innerHTML = cats.length
+    ? cats.map(c => {
+        const on = filterState.cats.has(c.id);
+        return `<div class="filter-sub-row" onclick="toggleFilterCat('${c.id}')">${chk(on)}${c.name}</div>`;
+      }).join('')
+    : `<div style="padding:8px 14px;font-size:12px;color:#aaa">카테고리 미설정</div>`;
+  updateFilterChks();
+}
+function updateFilterChks() {
+  const s = id => document.getElementById(id);
+  const set = (el, on) => { if(el) el.className = `filter-chk${on?' filter-chk-on':''}`; };
+  set(s('fi-auto-chk'), filterState.showAuto);
+  set(s('fi-manual-chk'), filterState.showManual);
+  set(s('fi-days-chk'), filterState.days.size>0);
+  set(s('fi-meals-chk'), filterState.meals.size>0);
+  set(s('fi-cats-chk'), filterState.cats.size>0);
+  s('btn-filter')?.classList.toggle('btn-tool-on', hasActiveFilter());
+}
+function toggleFilterSection(key) {
+  const sub = document.getElementById(`fi-${key}-sub`);
+  const arr = document.getElementById(`fi-${key}-arr`);
+  const open = sub.style.display !== 'none';
+  sub.style.display = open ? 'none' : 'block';
+  const chvDown = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+  const chvUp   = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>`;
+  if (arr) arr.innerHTML = open ? chvDown : chvUp;
+}
+function toggleFilter(type) {
+  if (type==='auto') filterState.showAuto = !filterState.showAuto;
+  else filterState.showManual = !filterState.showManual;
+  updateFilterChks(); applyFilters();
+}
+function toggleFilterDay(ds) {
+  filterState.days.has(ds) ? filterState.days.delete(ds) : filterState.days.add(ds);
+  renderGrid(); buildFilterDropdown();
+  ['fi-days-sub','fi-meals-sub','fi-cats-sub'].forEach(id => {
+    const el = document.getElementById(id); if(el && el._open) el.style.display='block';
+  });
+}
+function toggleFilterMeal(name) {
+  filterState.meals.has(name) ? filterState.meals.delete(name) : filterState.meals.add(name);
+  renderGrid(); buildFilterDropdown();
+}
+function toggleFilterCat(cid) {
+  filterState.cats.has(cid) ? filterState.cats.delete(cid) : filterState.cats.add(cid);
+  renderGrid(); buildFilterDropdown();
+}
+function resetFilters() {
+  filterState.showAuto=false; filterState.showManual=false;
+  filterState.days.clear(); filterState.meals.clear(); filterState.cats.clear();
+  renderGrid(); buildFilterDropdown();
+}
+function applyFilters() {
+  document.querySelectorAll('#meal-blocks .chip').forEach(el => {
+    el.classList.remove('chip-filter-auto','chip-filter-manual');
+    const src = el.dataset.src;
+    if (filterState.showAuto && src!=='manual') el.classList.add('chip-filter-auto');
+    if (filterState.showManual && src==='manual') el.classList.add('chip-filter-manual');
+  });
+  updateFilterChks();
+}
+
+let dupCheckActive = false;
+function toggleDupCheck() {
+  dupCheckActive = !dupCheckActive;
+  document.getElementById('btn-dup').classList.toggle('btn-tool-on', dupCheckActive);
+  applyDupCheck();
+}
+function applyDupCheck() {
+  document.querySelectorAll('#meal-blocks .chip').forEach(el => {
+    el.className = el.className.replace(/\s*chip-dup-\d+/g, '').trim();
+  });
+  if (!dupCheckActive) return;
+  const scope = 'meal';
+  const chips = [...document.querySelectorAll('#meal-blocks .chip')];
+  const groups = {};
+  chips.forEach(el => {
+    const name = el.querySelector('.chip-name')?.textContent?.trim();
+    if (!name || name === '(삭제됨)') return;
+    const date = el.dataset.date || '';
+    const meal = el.dataset.meal || '';
+    const key = scope === 'day' ? `${date}::${name}`
+              : scope === 'meal' ? `${meal}::${name}`
+              : name;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(el);
+  });
+  let ci = 0;
+  Object.values(groups).forEach(g => {
+    if (g.length < 2) return;
+    g.forEach(el => el.classList.add(`chip-dup-${ci % 7}`));
+    ci++;
+  });
+}
+
+function saveTxtCard(weekStart, nameEnc, value) {
+  localStorage.setItem(`nf_tb_${weekStart}_${nameEnc}`, value);
+}
+function saveTxtRow(weekStart, nameEnc, value) {
+  localStorage.setItem(`nf_tr_${weekStart}_${nameEnc}`, value);
+}
+
+function chipHtml(foodId, fdb, src, lockInfo) {
+  fdb = fdb || lf();
+  const food = fdb.find(f => f.id === foodId);
+  const name = food ? food.name : '(삭제됨)';
+  const cls = src === 'manual' ? 'chip chip-manual' : 'chip';
+  let lockBtn = '';
+  if (lockInfo) {
+    const { mealType, dateStr, slotIdx, isLocked } = lockInfo;
+    const svgLocked = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+    const svgOpen = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+    lockBtn = `<span class="chip-lock${isLocked?' chip-lock-on':''}" onclick="toggleLock('${mealType}','${dateStr}',${slotIdx},'${foodId}','${src||'auto'}')">${isLocked?svgLocked:svgOpen}</span>`;
+  }
+  const dateAttr = lockInfo ? ` data-date="${lockInfo.dateStr}" data-meal="${lockInfo.mealType}"` : '';
+  return `<div class="${cls}" data-id="${foodId}" data-src="${src||'auto'}"${dateAttr}><span class="chip-name" title="${name}" onclick="showFoodInfo('${foodId}')">${name}</span>${lockBtn}<span class="chip-del" onclick="removeChip(this)">✕</span></div>`;
+}
+
+function onSortEnd(evt, mealType) {
+  const fromDate = evt.from.dataset.date;
+  const toDate = evt.to.dataset.date;
+  const foodId = evt.item.dataset.id;
+  const plan = ensurePlanFor(mealType);
+  if (!plan.sources) plan.sources = {};
+  const slotRaw = evt.from.dataset.slot;
+  if (slotRaw !== undefined) {
+    const fromSlot = parseInt(slotRaw);
+    const toSlot = parseInt(evt.to.dataset.slot ?? slotRaw);
+    const fd = [...(plan.days[fromDate] || [])]; fd[fromSlot] = null; plan.days[fromDate] = fd;
+    if (!plan.days[toDate]) plan.days[toDate] = [];
+    while (plan.days[toDate].length <= toSlot) plan.days[toDate].push(null);
+    plan.days[toDate][toSlot] = foodId;
+    const fs = [...(plan.sources[fromDate] || [])]; const ms = fs[fromSlot] || 'auto'; fs[fromSlot] = null; plan.sources[fromDate] = fs;
+    if (!plan.sources[toDate]) plan.sources[toDate] = [];
+    while (plan.sources[toDate].length <= toSlot) plan.sources[toDate].push(null);
+    plan.sources[toDate][toSlot] = ms;
+  } else {
+    const fd = [...(plan.days[fromDate] || [])]; fd.splice(evt.oldIndex, 1); plan.days[fromDate] = fd;
+    if (!plan.days[toDate]) plan.days[toDate] = [];
+    plan.days[toDate].splice(evt.newIndex, 0, foodId);
+    const fs = [...(plan.sources[fromDate] || [])]; const ms = fs.splice(evt.oldIndex, 1)[0] || 'manual'; plan.sources[fromDate] = fs;
+    if (!plan.sources[toDate]) plan.sources[toDate] = [];
+    plan.sources[toDate].splice(evt.newIndex, 0, ms);
+  }
+  upsertPlan(plan);
+  renderGrid();
+}
+
+function refreshCellSlots(list) {
+  const dateStr = list.dataset.date;
+  const mealType = list.dataset.meal;
+  const slotRaw = list.dataset.slot;
+  if (slotRaw !== undefined) {
+    if (!list.querySelector('.chip')) {
+      const si = parseInt(slotRaw);
+      const el = document.createElement('div');
+      el.className = 'slot-empty';
+      el.onclick = () => openAddModal(dateStr, mealType, si);
+      list.appendChild(el);
+    }
+  } else {
+    const count = parseInt(list.dataset.count) || 1;
+    list.querySelectorAll('.slot-empty').forEach(e => e.remove());
+    const filled = list.querySelectorAll('.chip').length;
+    for (let i = filled; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'slot-empty';
+      el.onclick = () => openAddModal(dateStr, mealType);
+      list.appendChild(el);
+    }
+  }
+}
+
+function removeChip(el) {
+  const chip = el.closest('.chip');
+  const list = chip.closest('.food-list');
+  const dateStr = list.dataset.date;
+  const mealType = list.dataset.meal;
+  const plan = getPlanFor(mealType);
+  if (!plan) return;
+  const slotRaw = list.dataset.slot;
+  if (slotRaw !== undefined) {
+    const si = parseInt(slotRaw);
+    plan.days[dateStr] = [...(plan.days[dateStr] || [])];
+    plan.days[dateStr][si] = null;
+    if (plan.sources?.[dateStr]) { plan.sources[dateStr] = [...plan.sources[dateStr]]; plan.sources[dateStr][si] = null; }
+    const dow = parseDow(dateStr);
+    const locks = getLocks();
+    if (locks[mealType]?.[`${dow}_${si}`]) {
+      const lid = typeof locks[mealType][`${dow}_${si}`] === 'object' ? locks[mealType][`${dow}_${si}`].id : locks[mealType][`${dow}_${si}`];
+      if (lid === chip.dataset.id) { delete locks[mealType][`${dow}_${si}`]; saveLocks(locks); }
+    }
+  } else {
+    const chipIdx = [...list.querySelectorAll('.chip')].indexOf(chip);
+    if (chipIdx >= 0) {
+      const removedId = (plan.days[dateStr] || [])[chipIdx];
+      plan.days[dateStr] = [...(plan.days[dateStr] || [])];
+      plan.days[dateStr].splice(chipIdx, 1);
+      if (plan.sources?.[dateStr]) plan.sources[dateStr].splice(chipIdx, 1);
+      const dow = parseDow(dateStr);
+      const locks = getLocks();
+      if (locks[mealType]?.[`${dow}_${chipIdx}`] === removedId) { delete locks[mealType][`${dow}_${chipIdx}`]; saveLocks(locks); }
+    }
+  }
+  upsertPlan(plan);
+  renderGrid();
+}
+
+// ── ADD FOOD MODAL ────────────────────────────────────────────────
+let addTargetDate = null;
+let addTargetMeal = null;
+let addTargetSlot = null;
+let acSelectedId = null;
+let acHlIdx = -1;
+
+function openAddModal(dateStr, mealType, slotIdx) {
+  addTargetDate = dateStr;
+  addTargetMeal = mealType;
+  addTargetSlot = slotIdx ?? null;
+  acSelectedId = null;
+  acHlIdx = -1;
+  const d = new Date(dateStr);
+  const DOW = ['일','월','화','수','목','금','토'];
+  document.getElementById('m-add-title').textContent = '메뉴 추가';
+  document.getElementById('m-add-sub').textContent =
+    `${mealType} · ${fmtDate(d)}(${DOW[d.getDay()]})`;
+  document.getElementById('ac-input').value = '';
+  document.getElementById('ac-cat').value = '';
+  document.getElementById('ac-drop').classList.remove('open');
+  openModal('m-add');
+  setTimeout(() => document.getElementById('ac-input').focus(), 60);
+}
+
+function acUpdate() {
+  acSelectedId = null;
+  acHlIdx = -1;
+  const val = document.getElementById('ac-input').value.trim();
+  const drop = document.getElementById('ac-drop');
+  if (!val) { drop.classList.remove('open'); return; }
+
+  const foods = lf();
+  const matches = foods.filter(f => f.name.includes(val)).slice(0, 12);
+  const hasExact = foods.some(f => f.name === val);
+
+  let html = matches.map((f, i) =>
+    `<div class="ac-item" data-id="${f.id}" data-name="${esc(f.name)}" onclick="acPick('${f.id}','${esc(f.name)}')" data-idx="${i}">
+      ${f.name}${(f.categories||[])[0] ? ` <span class="cat-badge">${(f.categories||[])[0]}</span>` : ''}
+    </div>`
+  ).join('');
+
+  if (!hasExact) {
+    html += `<div class="ac-item new-item" data-id="__new__" data-name="${esc(val)}"
+      onclick="acPick('__new__','${esc(val)}')" data-idx="${matches.length}">
+      "${esc(val)}" 신규 등록 +
+    </div>`;
+  }
+
+  drop.innerHTML = html;
+  drop.classList.toggle('open', !!html);
+}
+
+function acKey(e) {
+  const drop = document.getElementById('ac-drop');
+  const items = drop.querySelectorAll('.ac-item');
+  if (e.key === 'ArrowDown') {
+    acHlIdx = Math.min(acHlIdx + 1, items.length - 1);
+    items.forEach((el, i) => el.classList.toggle('hl', i === acHlIdx));
+    e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    acHlIdx = Math.max(acHlIdx - 1, 0);
+    items.forEach((el, i) => el.classList.toggle('hl', i === acHlIdx));
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (acHlIdx >= 0 && items[acHlIdx]) items[acHlIdx].click();
+    else commitAddFood();
+  } else if (e.key === 'Escape') {
+    closeModal('m-add');
+  }
+}
+
+function acPick(id, name) {
+  document.getElementById('ac-input').value = name;
+  document.getElementById('ac-drop').classList.remove('open');
+  acSelectedId = id === '__new__' ? null : id;
+}
+
+function commitAddFood() {
+  if (!addTargetDate) return;
+  const name = document.getElementById('ac-input').value.trim();
+  if (!name) { toast('음식명을 입력하세요'); return; }
+
+  const foods = lf();
+  let foodId = acSelectedId;
+
+  if (!foodId) {
+    let food = foods.find(f => f.name === name);
+    if (!food) {
+      food = { id: uid(), name, category: document.getElementById('ac-cat').value };
+      foods.push(food);
+      sf(foods);
+    }
+    foodId = food.id;
+  }
+
+  const plan = ensurePlanFor(addTargetMeal);
+  if (!plan.sources) plan.sources = {};
+  if (addTargetSlot !== null) {
+    const si = addTargetSlot;
+    if (!plan.days[addTargetDate]) plan.days[addTargetDate] = [];
+    while (plan.days[addTargetDate].length <= si) plan.days[addTargetDate].push(null);
+    plan.days[addTargetDate][si] = foodId;
+    if (!plan.sources[addTargetDate]) plan.sources[addTargetDate] = [];
+    while (plan.sources[addTargetDate].length <= si) plan.sources[addTargetDate].push(null);
+    plan.sources[addTargetDate][si] = 'manual';
+  } else {
+    if (!plan.days[addTargetDate]) plan.days[addTargetDate] = [];
+    if (!plan.days[addTargetDate].includes(foodId)) {
+      plan.days[addTargetDate].push(foodId);
+      if (!plan.sources[addTargetDate]) plan.sources[addTargetDate] = [];
+      plan.sources[addTargetDate].push('manual');
+    }
+  }
+  upsertPlan(plan);
+
+  closeModal('m-add');
+  renderGrid();
+  toast(`${name} 추가됨`);
+}
+
+// ── FOOD INFO ─────────────────────────────────────────────────────
+function showFoodInfo(foodId) {
+  const foods = lf();
+  const food = foods.find(f => f.id === foodId);
+  if (!food) return;
+
+  const plans = lp();
+  const uses = [];
+  plans.forEach(p => {
+    Object.entries(p.days || {}).forEach(([date, ids]) => {
+      if (ids.includes(foodId)) uses.push({ date, type: p.type });
+    });
+  });
+  uses.sort((a, b) => b.date.localeCompare(a.date));
+
+  document.getElementById('m-info-name').textContent = food.name;
+  document.getElementById('m-info-stats').innerHTML = `
+    <div style="background:#f5f7fa;border-radius:6px;padding:12px;margin-bottom:10px">
+      <div class="stat-row"><span>카테고리</span><strong>${(food.categories||[]).join(', ') || '-'}</strong></div>
+      <div class="stat-row"><span>총 사용 횟수</span><strong>${uses.length}회</strong></div>
+      <div class="stat-row"><span>최근 사용일</span><strong>${uses[0]?.date || '-'}</strong></div>
+    </div>`;
+  document.getElementById('m-info-recent').innerHTML =
+    `<div style="font-size:13px;font-weight:600;margin-bottom:6px;color:#555">최근 식단표</div>` +
+    (uses.length
+      ? uses.slice(0, 6).map(u => `<div class="recent-row">${u.date} &nbsp;·&nbsp; ${u.type}</div>`).join('')
+      : '<div style="color:#bbb;font-size:13px">사용 기록 없음</div>');
+
+  openModal('m-info');
+}
+
+// ── AUTO FILL ─────────────────────────────────────────────────────
+function clearCurrentPlan() {
+  if (!confirm('이번 주 식단표 내용을 모두 삭제하시겠습니까?')) return;
+  getTpl().meals.filter(m => !m.standalone && !m.gridMarker).forEach(meal => {
+    const plan = getPlanFor(meal.name);
+    if (!plan) return;
+    plan.days = {};
+    plan.sources = {};
+    upsertPlan(plan);
+  });
+  renderGrid();
+  toast('삭제됨');
+}
+
+function autoFillForType(mealType, count, dates, allPlans, foods, isSpan = false) {
+  const slotCats = getMealCats()[mealType] || [];
+
+  const freq = {}, lastUsed = {};
+  allPlans.forEach(p => {
+    if (p.type !== mealType) return;
+    Object.entries(p.days || {}).forEach(([date, ids]) => {
+      ids.forEach(id => {
+        freq[id] = (freq[id] || 0) + 1;
+        if (!lastUsed[id] || date > lastUsed[id]) lastUsed[id] = date;
+      });
+    });
+  });
+  const scored = [...foods].map(f => {
+    const dSince = lastUsed[f.id]
+      ? Math.floor((Date.now() - new Date(lastUsed[f.id])) / 86400000) : 999;
+    return { id: f.id, score: (freq[f.id] || 0) * 2 + Math.min(dSince, 30), cats: f.categories || [] };
+  }).sort((a, b) => b.score - a.score);
+
+  const poolFor = slotIdx => {
+    const catId = slotCats[slotIdx];
+    if (!catId) return scored;
+    const catName = lc().find(c => c.id === catId)?.name;
+    return catName ? scored.filter(s => s.cats.includes(catName)) : scored;
+  };
+
+  const plan = ensurePlanFor(mealType);
+  let changed = false;
+
+  const pickOne = (pool, exclude) =>
+    pool.find(s => !exclude.has(s.id)) || pool[0] || null;
+
+  if (isSpan) {
+    const existing = plan.days['_shared'] || [];
+    const need = count - existing.length;
+    if (need > 0) {
+      const used = new Set(existing);
+      const picks = [];
+      for (let i = 0; i < need; i++) {
+        const slotIdx = existing.length + i;
+        const pick = pickOne(poolFor(slotIdx), new Set([...used, ...picks]));
+        if (pick) { picks.push(pick.id); used.add(pick.id); }
+      }
+      if (picks.length) {
+        if (!plan.sources) plan.sources = {};
+        plan.sources['_shared'] = [
+          ...Array.from({length: existing.length}, (_, i) => (plan.sources['_shared'] || [])[i] || 'manual'),
+          ...picks.map(() => 'auto')
+        ];
+        plan.days['_shared'] = [...existing, ...picks];
+        changed = true;
+      }
+    }
+  } else {
+    dates.forEach(d => {
+      const dateStr = dk(d);
+      const existing = plan.days[dateStr] || [];
+      const need = count - existing.length;
+      if (need <= 0) return;
+      const weekUsed = new Set(Object.values(plan.days).flat().filter(Boolean));
+      const picks = [];
+      for (let i = 0; i < need; i++) {
+        const slotIdx = existing.length + i;
+        const pick = pickOne(poolFor(slotIdx), new Set([...weekUsed, ...picks]));
+        if (pick) { picks.push(pick.id); weekUsed.add(pick.id); }
+      }
+      if (picks.length) {
+        if (!plan.sources) plan.sources = {};
+        plan.sources[dateStr] = [
+          ...Array.from({length: existing.length}, (_, i) => (plan.sources[dateStr] || [])[i] || 'manual'),
+          ...picks.map(() => 'auto')
+        ];
+        plan.days[dateStr] = [...existing, ...picks];
+        changed = true;
+      }
+    });
+  }
+
+  if (changed) upsertPlan(plan);
+  return changed;
+}
+
+function autoFill() {
+  const foods = lf();
+  if (!foods.length) { toast('등록된 음식이 없습니다'); return; }
+  const tpl = getTpl();
+  const dates = weekDates().filter((_, i) => tpl.days.includes(i));
+  const allPlans = lp();
+  const changed = tpl.meals
+    .filter(m => !m.standalone && !m.gridMarker && !m.textRow)
+    .map(m => autoFillForType(m.name, m.count || 1, dates, allPlans, foods, !!m.span))
+    .some(Boolean);
+  if (changed) { renderGrid(); toast('자동 채움 완료'); }
+  else toast('빈 날짜가 없거나 추천 음식이 부족합니다');
+}
+
+// ── PREVIEW ───────────────────────────────────────────────────────
+function buildPreviewHtml() {
+  const tpl = getTpl();
+  const allDates = weekDates();
+  const dates = allDates.filter((_, i) => tpl.days.includes(i));
+  const foods = lf();
+  const DOW_KR = ['일','월','화','수','목','금','토'];
+  const dateFmt1 = tpl.dateFmt1 || 'ddd';
+  const dateFmt  = tpl.dateFmt  || 'mm/dd';
+  const weekStart = dk(weekDates()[0]);
+  const N = dates.length;
+
+  const fmtD = (d, fmt) => {
+    const y = d.getFullYear(), mo = d.getMonth()+1, dy = d.getDate();
+    const mm = String(mo).padStart(2,'0'), dd = String(dy).padStart(2,'0');
+    return fmt
+      .replace('dddd', DOW_KR[d.getDay()]+'요일')
+      .replace('yyyy', y).replace('yy', String(y).slice(-2))
+      .replace('mm', mm).replace('m', mo)
+      .replace('ddd', DOW_KR[d.getDay()]).replace('dd', dd).replace('d', dy);
+  };
+  const dowColor = i => i === 5 ? '#1565c0' : i === 6 ? '#ef5350' : '#444';
+  const foodName = id => foods.find(f => f.id === id)?.name || '';
+
+  // 날짜 헤더 rows (그리드 테이블마다 재사용)
+  const makeHdrRows = () => {
+    let r = '';
+    if (tpl.dateRow) {
+      r += '<tr><td class="ph"></td>';
+      dates.forEach(d => { const di=allDates.indexOf(d); r+=`<td class="ph" style="color:${dowColor(di)}">${fmtD(d,dateFmt1)}</td>`; });
+      r += '</tr><tr><td class="ph phdr-sep"></td>';
+      dates.forEach(d => { const di=allDates.indexOf(d); r+=`<td class="ph phdr-sep" style="color:${dowColor(di)}">${fmtD(d,dateFmt)}</td>`; });
+      r += '</tr>';
+    } else {
+      r += '<tr><td class="ph phdr-sep"></td>';
+      dates.forEach(d => { const di=allDates.indexOf(d); r+=`<td class="ph phdr-sep" style="color:${dowColor(di)}">${fmtD(d,dateFmt)}</td>`; });
+      r += '</tr>';
+    }
+    return r;
+  };
+
+  const blocks = buildBlocks(tpl.meals);
+  let html = '';
+
+  blocks.forEach(block => {
+    // 독립 텍스트 카드 — 표 밖 별도 박스
+    if (block.type === 'text') {
+      const m = block.meal;
+      const content = localStorage.getItem(`nf_tb_${weekStart}_${encodeURIComponent(m.name)}`) || '';
+      const bg = m.color ? `background:${m.color}` : 'background:#f9f9f9';
+      html += `<div class="preview-txt-block" style="${bg}"><div class="preview-txt-label">${m.name}</div><div class="preview-txt-body">${content || '<span style="color:#bbb">내용 없음</span>'}</div></div>`;
+      return;
+    }
+
+    // 그리드 블록 — 별도 테이블
+    let rows = makeHdrRows();
+    block.meals.forEach(meal => {
+      const { name: mealType, color, span, count = 1, textRow = false } = meal;
+      const plan = getPlanFor(mealType);
+      const bg = color ? `background:${color}` : '';
+
+      if (textRow) {
+        const content = localStorage.getItem(`nf_tr_${weekStart}_${encodeURIComponent(mealType)}`) || '';
+        rows += `<tr><td class="plabel" style="${bg}">${mealType}</td><td colspan="${N}" style="${bg};padding:6px 8px">${content}</td></tr>`;
+        return;
+      }
+      if (span) {
+        const ids = dayFoods(plan, '_shared');
+        for (let i = 0; i < count; i++) {
+          rows += '<tr>';
+          if (i === 0) rows += `<td class="plabel" rowspan="${count}" style="${bg}">${mealType}</td>`;
+          rows += `<td colspan="${N}" style="${bg}">${ids[i] ? foodName(ids[i]) : ''}</td></tr>`;
+        }
+        return;
+      }
+      for (let i = 0; i < count; i++) {
+        rows += '<tr>';
+        if (i === 0) rows += `<td class="plabel" rowspan="${count}" style="${bg}">${mealType}</td>`;
+        dates.forEach(d => { const ids = dayFoods(plan, dk(d)); rows += `<td style="${bg}">${ids[i] ? foodName(ids[i]) : ''}</td>`; });
+        rows += '</tr>';
+      }
+    });
+    html += `<table class="preview-tbl">${rows}</table>`;
+  });
+
+  return html;
+}
+
+function openPreview() {
+  document.getElementById('preview-scroll').innerHTML = buildPreviewHtml();
+  document.getElementById('preview-popup').classList.add('open');
+  refreshTmBtns();
+}
+
+function closePreview() {
+  document.getElementById('preview-popup').classList.remove('open');
+}
+
+// ── TEMPLATE MAPPING ──────────────────────────────────────────────
+const TM_FILE = 'nf_tm_file';
+const TM_META = 'nf_tm_meta';
+let _tmState = null;
+
+function hasTmMap() { return !!(localStorage.getItem(TM_FILE) && localStorage.getItem(TM_META)); }
+
+function refreshTmBtns() {
+  const has = hasTmMap();
+  document.getElementById('btn-export-tpl').style.display = has ? '' : 'none';
+  const openBtn = document.getElementById('btn-tplmap-open');
+  openBtn.textContent = has ? '✓ 기준양식 재등록' : '📋 기준양식 등록';
+  openBtn.style.background = has ? '#e8f5e9' : '';
+  openBtn.style.color = has ? '#2e7d32' : '';
+  openBtn.style.borderColor = has ? '#a5d6a7' : '';
+  document.getElementById('btn-tplmap-del').style.display = has ? '' : 'none';
+}
+
+function closeTmWarn() {
+  document.getElementById('tm-warn-overlay').style.display = 'none';
+}
+
+function onExportClick() {
+  if (!hasTmMap()) {
+    document.getElementById('tm-warn-overlay').style.display = 'flex';
+  } else {
+    exportWithTemplate();
+  }
+}
+
+function openTmFlow() { document.getElementById('tm-file-input').click(); }
+
+function onTmFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const bytes = new Uint8Array(e.target.result);
+    let bin = ''; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const base64 = btoa(bin);
+    const wb = XLSX.read(base64, { type: 'base64' });
+    const sheetName = wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
+    const tpl = getTpl();
+    const mealSteps = tpl.meals
+      .filter(m => !m.standalone && !m.gridMarker)
+      .map(m => ({ key: m.name, label: `「${m.name}」첫 번째 메뉴 칸 클릭 (첫 번째 요일 열)` }));
+    _tmState = {
+      base64, sheetName, ws, range, stepIdx: 0,
+      steps: [{ key: '__date__', label: '날짜 행에서 첫 번째 날짜 셀을 클릭하세요' }, ...mealSteps],
+      result: { dateRow: null, dateCol: null, meals: {} },
+      history: {}
+    };
+    renderTmTable();
+    updateTmStep();
+    // 사용 시트 안내
+    const totalSheets = wb.SheetNames.length;
+    document.getElementById('tm-topbar-title').textContent =
+      `기준 양식 셀 매핑  —  시트: ${sheetName}${totalSheets > 1 ? ` (총 ${totalSheets}개 시트 중 첫 번째)` : ''}`;
+    openModal('m-tplmap');
+  };
+  reader.readAsArrayBuffer(file);
+  evt.target.value = '';
+}
+
+function renderTmTable() {
+  const { ws, range } = _tmState;
+  const maxR = Math.min(range.e.r, 60), maxC = Math.min(range.e.c, 25);
+  let html = '<table class="tm-tbl"><thead><tr><th class="tm-hdr"></th>';
+  for (let c = range.s.c; c <= maxC; c++) html += `<th class="tm-hdr">${XLSX.utils.encode_col(c)}</th>`;
+  html += '</tr></thead><tbody>';
+  for (let r = range.s.r; r <= maxR; r++) {
+    html += `<tr><th class="tm-hdr">${r+1}</th>`;
+    for (let c = range.s.c; c <= maxC; c++) {
+      const cell = ws[XLSX.utils.encode_cell({r,c})];
+      const val = cell ? (cell.w || String(cell.v ?? '')) : '';
+      html += `<td onclick="onTmClick(${r},${c})" id="tm-c-${r}-${c}">${val}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('tm-table-wrap').innerHTML = html;
+}
+
+function updateTmStep() {
+  const { steps, stepIdx, history } = _tmState;
+  const done = stepIdx >= steps.length;
+
+  // 배너
+  const banner = document.getElementById('tm-step-banner');
+  if (done) {
+    banner.querySelector('.tm-banner-num').textContent = '완료';
+    banner.querySelector('.tm-banner-txt').textContent = '설정 완료 버튼을 눌러 저장하세요.';
+    banner.style.borderLeftColor = '#43a047'; banner.style.background = '#e8f5e9';
+  } else {
+    const step = steps[stepIdx];
+    banner.querySelector('.tm-banner-num').textContent = `${stepIdx+1} / ${steps.length}`;
+    banner.querySelector('.tm-banner-txt').textContent = step.label;
+    banner.style.borderLeftColor = '#1565c0'; banner.style.background = '#e8f0fe';
+  }
+
+  // 사이드 패널
+  const panel = document.getElementById('tm-steps-panel');
+  panel.innerHTML = steps.map((s, i) => {
+    const cls = i < stepIdx ? 'si-done' : i === stepIdx ? 'si-current' : 'si-pending';
+    const icon = i < stepIdx ? '✓' : i === stepIdx ? '▶' : '○';
+    const name = s.key === '__date__' ? '날짜 행' : s.key;
+    const mapped = history[i];
+    const cellTxt = mapped ? `<div class="si-cell">${XLSX.utils.encode_cell({r:mapped.r,c:mapped.c})} 선택됨</div>` : '';
+    return `<div class="tm-step-item ${cls}"><div class="si-icon">${icon}</div><div class="si-name">${name}${cellTxt}</div></div>`;
+  }).join('');
+
+  document.getElementById('tm-progress').textContent = `${stepIdx}/${steps.length}`;
+  document.getElementById('tm-done-btn').style.display = done ? '' : 'none';
+  document.getElementById('tm-undo-btn').style.display = stepIdx > 0 ? '' : 'none';
+}
+
+function onTmClick(r, c) {
+  if (!_tmState || _tmState.stepIdx >= _tmState.steps.length) return;
+
+  // 이미 선택된 셀 한 번 더 클릭 → 취소(이전 단계로)
+  const prev = _tmState.history[_tmState.stepIdx - 1];
+  if (prev && prev.r === r && prev.c === c) { undoTmStep(); return; }
+
+  const step = _tmState.steps[_tmState.stepIdx];
+  if (step.key === '__date__') { _tmState.result.dateRow = r; _tmState.result.dateCol = c; }
+  else _tmState.result.meals[step.key] = r;
+
+  _tmState.history[_tmState.stepIdx] = { r, c };
+
+  // 이전 "현재" 셀 → 완료 색
+  document.querySelectorAll('.tm-tbl .tm-current').forEach(el => { el.classList.remove('tm-current'); el.classList.add('tm-mapped'); });
+  const el = document.getElementById(`tm-c-${r}-${c}`);
+  if (el) el.classList.add('tm-current');
+
+  _tmState.stepIdx++;
+  updateTmStep();
+}
+
+function undoTmStep() {
+  if (!_tmState || _tmState.stepIdx === 0) return;
+  _tmState.stepIdx--;
+  const { r, c } = _tmState.history[_tmState.stepIdx] || {};
+  if (r !== undefined) {
+    const el = document.getElementById(`tm-c-${r}-${c}`);
+    if (el) { el.classList.remove('tm-current', 'tm-mapped'); }
+    delete _tmState.history[_tmState.stepIdx];
+  }
+  const step = _tmState.steps[_tmState.stepIdx];
+  if (step.key === '__date__') { _tmState.result.dateRow = null; _tmState.result.dateCol = null; }
+  else delete _tmState.result.meals[step.key];
+  updateTmStep();
+}
+
+function saveTmMap() {
+  const { base64, sheetName, result } = _tmState;
+  localStorage.setItem(TM_FILE, base64);
+  localStorage.setItem(TM_META, JSON.stringify({ sheetName, dateRow: result.dateRow, dateCol: result.dateCol, meals: result.meals }));
+  closeModal('m-tplmap'); _tmState = null;
+  toast('기준 양식 등록 완료');
+  refreshTmBtns();
+}
+
+function deleteTmMap() {
+  if (!confirm('기준 양식을 삭제할까요?')) return;
+  localStorage.removeItem(TM_FILE); localStorage.removeItem(TM_META);
+  toast('기준 양식 삭제됨'); refreshTmBtns();
+}
+
+// ZIP 레벨 직접 조작 — styles.xml 등 모든 서식 파일 완전 보존
+async function exportWithTemplate() {
+  const meta = JSON.parse(localStorage.getItem(TM_META) || 'null');
+  const base64 = localStorage.getItem(TM_FILE);
+  if (!meta || !base64) { toast('기준 양식이 등록되지 않았습니다'); return; }
+
+  const tpl = getTpl();
+  const allDates = weekDates();
+  const dates = allDates.filter((_, i) => tpl.days.includes(i));
+  const foods = lf();
+  const DOW_KR = ['일','월','화','수','목','금','토'];
+  const fmtD = (d, fmt) => {
+    const y=d.getFullYear(), mo=d.getMonth()+1, dy=d.getDate();
+    const mm=String(mo).padStart(2,'0'), dd=String(dy).padStart(2,'0');
+    return fmt.replace('dddd',DOW_KR[d.getDay()]+'요일').replace('yyyy',y).replace('yy',String(y).slice(-2))
+      .replace('mm',mm).replace('m',mo).replace('ddd',DOW_KR[d.getDay()]).replace('dd',dd).replace('d',dy);
+  };
+
+  // 변경할 셀 주소 → 값 맵 구성
+  const changes = {};
+  if (meta.dateRow !== null) {
+    const dateFmt = tpl.dateFmt || 'mm/dd';
+    dates.forEach((d, di) => {
+      changes[XLSX.utils.encode_cell({r: meta.dateRow, c: meta.dateCol + di})] = fmtD(d, dateFmt);
+    });
+  }
+  tpl.meals.filter(m => !m.standalone && !m.gridMarker).forEach(meal => {
+    const sr = meta.meals[meal.name];
+    if (sr === undefined) return;
+    const count = meal.count || 1, plan = getPlanFor(meal.name);
+    if (meal.span) {
+      const ids = dayFoods(plan, '_shared');
+      for (let s = 0; s < count; s++)
+        changes[XLSX.utils.encode_cell({r:sr+s, c:meta.dateCol})] = ids[s] ? foods.find(f=>f.id===ids[s])?.name||'' : '';
+      return;
+    }
+    dates.forEach((d, di) => {
+      const ids = dayFoods(plan, dk(d));
+      for (let s = 0; s < count; s++)
+        changes[XLSX.utils.encode_cell({r:sr+s, c:meta.dateCol+di})] = ids[s] ? foods.find(f=>f.id===ids[s])?.name||'' : '';
+    });
+  });
+
+  // base64 → ArrayBuffer
+  const bin = atob(base64);
+  const ab = new ArrayBuffer(bin.length);
+  const view = new Uint8Array(ab);
+  for (let i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
+
+  const zip = await JSZip.loadAsync(ab);
+
+  // workbook.xml에서 첫 시트 rId 추출
+  const wbXml = await zip.file('xl/workbook.xml').async('string');
+  const firstRId = (wbXml.match(/<sheet\b[^>]*\br:id="([^"]+)"/) || [])[1] || 'rId1';
+
+  // rels에서 첫 시트 파일 경로 확인
+  const relsXml = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const targetMatch = relsXml.match(new RegExp(`Id="${firstRId}"[^>]*Target="([^"]+)"`))
+                  || relsXml.match(new RegExp(`Target="([^"]+)"[^>]*Id="${firstRId}"`));
+  const sheetPath = `xl/${targetMatch ? targetMatch[1] : 'worksheets/sheet1.xml'}`;
+
+  // 첫 시트 XML을 직접 수정 (스타일 속성 s= 는 절대 건드리지 않음)
+  const sheetXml = await zip.file(sheetPath).async('string');
+  zip.file(sheetPath, patchSheetXml(sheetXml, changes));
+
+  // 나머지 시트 파일 제거
+  const extraRIds = [...wbXml.matchAll(/<sheet\b[^>]*\br:id="([^"]+)"/g)].slice(1).map(m => m[1]);
+  for (const rId of extraRIds) {
+    const rm = relsXml.match(new RegExp(`Id="${rId}"[^>]*Target="([^"]+)"`))
+            || relsXml.match(new RegExp(`Target="([^"]+)"[^>]*Id="${rId}"`));
+    if (rm && zip.file(`xl/${rm[1]}`)) zip.remove(`xl/${rm[1]}`);
+  }
+  // workbook.xml에서 첫 시트만 남기기
+  zip.file('xl/workbook.xml', wbXml.replace(/(<sheets>)[\s\S]*?(<\/sheets>)/, (_, o, c) => {
+    const first = wbXml.match(/<sheet\b[^/]*\/>/)?.[0] || '';
+    return `${o}${first}${c}`;
+  }));
+
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `식단표_${fmtWeek(dates)}.xlsx`;
+  a.click();
+  toast('엑셀 파일 저장됨');
+}
+
+// 셀 값만 교체 — s(스타일 인덱스) 속성은 그대로 보존
+function patchSheetXml(xml, changes) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  for (const [addr, raw] of Object.entries(changes)) {
+    const val = esc(raw || '');
+    // <c r="ADDR" ...> 또는 <c ... r="ADDR" ...> 매칭 (s= 등 다른 속성 보존)
+    xml = xml.replace(
+      new RegExp(`<c ([^>]*\\br="${addr}"[^>]*)(?:>((?:[\\s\\S]*?))<\\/c>|\\s*\\/?>)`, 'g'),
+      (_, tagAttrs) => {
+        // t="..." 제거 후 inlineStr 로 교체 (s= 는 그대로)
+        const attrs = tagAttrs.replace(/\s*\bt="[^"]*"/, '');
+        return val
+          ? `<c ${attrs} t="inlineStr"><is><t>${val}</t></is></c>`
+          : `<c ${attrs}/>`;
+      }
+    );
+  }
+  return xml;
+}
+
+function exportFromPreview() {
+  const tpl = getTpl();
+  const allDates = weekDates();
+  const dates = allDates.filter((_, i) => tpl.days.includes(i));
+  const tableHtml = document.getElementById('preview-scroll').innerHTML;
+  const wrap = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8">
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>
+<x:ExcelWorksheet><x:Name>식단표</x:Name>
+<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+<style>
+body{font-family:'Malgun Gothic',sans-serif}
+table{border-collapse:collapse}
+td,th{mso-number-format:"@";white-space:pre-wrap}
+.ph{background:#f0f4fa;font-weight:700;text-align:center}
+.plabel{font-weight:600;font-size:11px;text-align:center;vertical-align:middle}
+.preview-tbl td,.preview-tbl th{border:1px solid #c8d4e0;padding:5px 8px}
+.phdr-sep{border-bottom:2px solid #9dafc4}
+.preview-txt-block{border:1px solid #dde3ea;padding:14px 18px;margin-bottom:12px;border-radius:8px}
+.preview-txt-label{font-size:11px;font-weight:600;color:#555;margin-bottom:6px}
+.preview-tbl{margin-bottom:12px}
+</style></head><body>${tableHtml}</body></html>`;
+  const blob = new Blob(['﻿' + wrap], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `식단표_${fmtWeek(dates)}.xls`;
+  a.click();
+  toast('엑셀 파일 저장됨');
+}
+
+// ── EXCEL EXPORT ──────────────────────────────────────────────────
+function exportXlsx() {
+  const tpl = getTpl();
+  const allDates = weekDates();
+  const dates = allDates.filter((_, i) => tpl.days.includes(i));
+  const foods = lf();
+  const DOW = ['월','화','수','목','금','토','일'];
+  const header = ['', ...dates.map(d => `${DOW[allDates.indexOf(d)]} (${fmtDate(d)})`)];
+  const wb = XLSX.utils.book_new();
+
+  tpl.meals.filter(m => !m.standalone && !m.gridMarker).forEach(meal => {
+    const mealType = meal.name;
+    const plan = getPlanFor(mealType);
+    const maxRows = Math.max(1, ...dates.map(d => dayFoods(plan, dk(d)).length));
+    const rows = [header];
+    for (let i = 0; i < maxRows; i++) {
+      rows.push([i === 0 ? mealType : '', ...dates.map(d => {
+        const ids = dayFoods(plan, dk(d));
+        return ids[i] ? (foods.find(f => f.id === ids[i])?.name || ids[i]) : '';
+      })]);
+    }
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{ wch: 8 }, ...Array(7).fill({ wch: 14 })];
+    XLSX.utils.book_append_sheet(wb, ws, mealType);
+  });
+
+  XLSX.writeFile(wb, `식단표_${fmtWeek(dates)}.xlsx`);
+  toast('엑셀 파일 저장됨');
+}
+
+// ── FILE UPLOAD ───────────────────────────────────────────────────
+function onFileUpload(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const foods = lf();
+      const newPlans = [];
+      let count = 0;
+      const ts = Date.now();
+
+      wb.SheetNames.forEach((sheetName, si) => {
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+        if (rows.length < 2) return;
+
+        // Meal type: sheet name > first data cell > fallback
+        const mealType = detectMealType(sheetName)
+          || detectMealType(rows[1]?.[0]?.toString() || '')
+          || rows[1]?.[0]?.toString().trim()
+          || '중식';
+
+        // Week start: try to parse dates from header row, fallback to current week
+        const mon = detectWeekStart(rows[0]);
+        const planK = `${dk(mon)}_${mealType}_imp_${ts}_${si}`;
+        const days = {};
+
+        for (let col = 1; col <= 7; col++) {
+          const d = new Date(mon);
+          d.setDate(mon.getDate() + col - 1);
+          const dateStr = dk(d);
+          const names = [];
+          for (let row = 1; row < rows.length; row++) {
+            const n = rows[row]?.[col]?.toString().trim();
+            if (n && n !== mealType) names.push(n);
+          }
+          const ids = names.map(name => foods.find(f => f.name === name)?.id).filter(Boolean);
+          if (ids.length) days[dateStr] = ids;
+        }
+
+        newPlans.push({
+          key: planK, weekStart: dk(mon), type: mealType, days,
+          imported: true, fileName: file.name, sheetName, savedAt: dk(new Date())
+        });
+        count++;
+      });
+
+      if (!count) { toast('읽을 수 있는 시트가 없습니다'); return; }
+      openFoodImportFlow(file, wb, newPlans);
+    } catch (err) {
+      toast('파싱 오류: ' + err.message);
+    }
+    evt.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// 시트명 또는 셀값에서 식단유형 감지
+function detectMealType(str) {
+  const types = ['오전간식','오후간식','조식','중식','석식','야식','간식'];
+  return types.find(t => str.includes(t)) || null;
+}
+
+// 헤더 행(row[0])에서 날짜 감지 → 해당 주의 월요일 반환
+function detectWeekStart(headerRow) {
+  for (let col = 1; col <= 7; col++) {
+    const cell = String(headerRow?.[col] ?? '');
+    const d = tryParseDate(cell);
+    if (d) {
+      const dow = d.getDay();
+      const mon = new Date(d);
+      mon.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+      return mon;
+    }
+  }
+  return weekDates(0)[0]; // 감지 실패 시 이번 주
+}
+
+// "1/6", "01/06", "2024/01/06", "2024-01-06", "월 (1/6)" 등 파싱
+function tryParseDate(str) {
+  let m = str.match(/(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+  if (m) {
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (!isNaN(d)) return d;
+  }
+  m = str.match(/(?<!\d)(\d{1,2})[\/\-\.](\d{1,2})(?!\d)/);
+  if (m) {
+    const year = new Date().getFullYear();
+    const d = new Date(year, +m[1] - 1, +m[2]);
+    if (!isNaN(d) && d.getMonth() === +m[1] - 1) return d;
+  }
+  return null;
+}
+
+// Drag-drop on upload area
+const ua = document.getElementById('upload-area');
+ua.addEventListener('dragover', e => { e.preventDefault(); ua.classList.add('drag'); });
+ua.addEventListener('dragleave', () => ua.classList.remove('drag'));
+ua.addEventListener('drop', e => {
+  e.preventDefault(); ua.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) onFileUpload({ target: { files: [f], value: '' } });
+});
+
+// ── PLANS GRID ────────────────────────────────────────────────────
+let viewingPlanKey = null;
+
+let _confirmCb = null;
+function showConfirm(msg, cb, okLabel = '삭제') {
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-ok-btn').textContent = okLabel;
+  _confirmCb = cb;
+  document.getElementById('confirm-overlay').style.display = 'flex';
+}
+function closeConfirm() {
+  document.getElementById('confirm-overlay').style.display = 'none';
+  _confirmCb = null;
+}
+function doConfirm() {
+  const cb = _confirmCb;
+  closeConfirm();
+  cb?.();
+}
+
+function deletePlan(key) {
+  const p = lp().find(pl => pl.key === key);
+  const label = p?.fileName
+    ? `${p.fileName}${p.sheetName ? ' - ' + p.sheetName : ''}`
+    : p ? `${p.type} (${p.weekStart})` : key;
+  showConfirm(`${label}을(를) 삭제하시겠습니까?`, () => {
+    sp(lp().filter(pl => pl.key !== key));
+    renderPlansGrid();
+    toast('삭제됨');
+  });
+}
+
+function togglePlansSection() {
+  const sec = document.getElementById('plans-section');
+  const icon = document.getElementById('plans-toggle-icon');
+  const open = sec.style.display === 'none';
+  sec.style.display = open ? '' : 'none';
+  icon.innerHTML = open
+    ? '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,9 6.5,4 11,9"/></svg>'
+    : '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,4 6.5,9 11,4"/></svg>';
+  if (open) renderPlansGrid();
+}
+
+// ── 음식 가져오기 픽커 ───────────────────────────────────────────
+let _fiState = null;
+
+function getFiMaps() { return JSON.parse(localStorage.getItem('nf_fi_maps') || '{}'); }
+function saveFiMaps(m) { localStorage.setItem('nf_fi_maps', JSON.stringify(m)); }
+
+function loadFiMapping() {
+  const saved = getFiMaps()[_fiState.file.name];
+  if (!saved) return;
+  if (saved.sheetIdx != null && saved.sheetIdx < _fiState.wb.SheetNames.length) {
+    _fiState.sheetIdx = saved.sheetIdx;
+    document.getElementById('fi-sheet-sel').value = saved.sheetIdx;
+  }
+  if (saved.rows?.length) {
+    _fiState.sel.clear();
+    saved.rows.forEach(({ ri, cat, mealType }) => _fiState.sel.set(ri, { cat, mealType }));
+  }
+  if (saved.hiddenCols?.length) {
+    _fiState.hiddenCols = new Set(saved.hiddenCols);
+  }
+}
+
+function saveFiMapping() {
+  const maps = getFiMaps();
+  const rows = [];
+  _fiState.sel.forEach((entry, ri) => rows.push({ ri, ...entry }));
+  maps[_fiState.file.name] = { sheetIdx: _fiState.sheetIdx, rows, hiddenCols: [..._fiState.hiddenCols] };
+  saveFiMaps(maps);
+}
+
+function openFoodImportFlow(file, wb, pendingPlans = []) {
+  const recIdx = wb.SheetNames.findIndex(n => detectMealType(n));
+  const sheetIdx = recIdx >= 0 ? recIdx : 0;
+  _fiState = { file, wb, sheetIdx, sel: new Map(), pendingPlans, hiddenCols: new Set() };
+  document.getElementById('fi-filename').textContent = file.name;
+  const sheetSel = document.getElementById('fi-sheet-sel');
+  sheetSel.innerHTML = wb.SheetNames.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  sheetSel.value = sheetIdx;
+  loadFiMapping();
+  document.getElementById('fi-overlay').style.display = 'flex';
+  renderFiSheet();
+}
+
+function onFiSheetChange() {
+  _fiState.sheetIdx = parseInt(document.getElementById('fi-sheet-sel').value) || 0;
+  _fiState.sel.clear();
+  _fiState.hiddenCols = new Set();
+  saveFiMapping();
+  renderFiSheet();
+}
+
+function getFiRows() {
+  const ws = _fiState.wb.Sheets[_fiState.wb.SheetNames[_fiState.sheetIdx]];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+}
+
+function renderFiSheet() {
+  if (!_fiState) return;
+  const rows = getFiRows();
+  const wrap = document.getElementById('fi-table-wrap');
+  if (!rows.length) { wrap.innerHTML = '<p style="padding:20px;color:#bbb">데이터가 없습니다.</p>'; return; }
+
+  const maxCols = Math.max(...rows.map(r => Array.isArray(r) ? r.length : 0), 1);
+  const colLabels = Array.from({length: maxCols}, (_, i) => i < 26 ? String.fromCharCode(65 + i) : `C${i+1}`);
+
+  const presets = getPresets();
+  const cats = lc();
+  let html = '<table class="fi-tbl"><thead><tr>';
+  html += '<th style="min-width:90px">식사구분</th>';
+  html += '<th style="min-width:90px;border-right:2px solid #b0bec5">카테고리</th>';
+  html += '<th style="width:32px;text-align:center">#</th>';
+  colLabels.forEach((l, c) => {
+    if (_fiState.hiddenCols.has(c)) return;
+    html += `<th>${l} <button onclick="hideFiCol(${c})" style="background:none;border:none;color:#888;cursor:pointer;font-size:12px;font-weight:700;padding:0;margin-left:2px;vertical-align:middle" title="열 숨기기">−</button></th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  rows.forEach((row, ri) => {
+    const isSel = _fiState.sel.has(ri);
+    const entry = _fiState.sel.get(ri) || {cat: '', mealType: ''};
+    const cat = (entry.cat || '').replace(/"/g, '&quot;');
+    const mealType = entry.mealType || '';
+    html += `<tr class="fi-row${isSel ? ' fi-selected' : ''}" onmousedown="onFiRowMousedown(event,${ri})" onmouseover="onFiRowMouseover(event,${ri})">`;
+    html += `<td onmousedown="event.stopPropagation()">${isSel
+      ? `<select class="fi-meal-input" data-ri="${ri}" style="width:80px;padding:2px 4px;font-size:12px;border:1px solid #d0d9e8;border-radius:4px">
+          <option value="">미지정</option>
+          ${presets.map(m => `<option value="${m}"${mealType===m?' selected':''}>${m}</option>`).join('')}
+         </select>`
+      : ''}</td>`;
+    html += `<td onmousedown="event.stopPropagation()" style="border-right:2px solid #b0bec5">${isSel
+      ? `<select class="fi-cat-input" data-ri="${ri}" style="width:80px;padding:2px 4px;font-size:12px;border:1px solid #d0d9e8;border-radius:4px">
+          <option value="">미지정</option>
+          ${cats.map(c => `<option value="${c.name}"${cat===c.name?' selected':''}>${c.name}</option>`).join('')}
+         </select>`
+
+      : ''}</td>`;
+    html += `<td style="text-align:center;color:#bbb;font-size:11px">${ri + 1}</td>`;
+    for (let c = 0; c < maxCols; c++) {
+      if (_fiState.hiddenCols.has(c)) continue;
+      const v = String(row[c] ?? '');
+      html += `<td title="${v.replace(/"/g,'&quot;')}">${v ? v.replace(/</g,'&lt;') : '<span style="color:#ddd">·</span>'}</td>`;
+    }
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  updateFiOkBtn();
+  const allBtn = document.querySelector('[onclick="toggleFiAllRows()"]');
+  if (allBtn) allBtn.textContent = _fiState.sel.size > 0 ? '전체해제' : '전체선택';
+  document.getElementById('fi-restore-cols-btn').style.display = _fiState.hiddenCols.size > 0 ? '' : 'none';
+}
+
+function hideFiCol(c) {
+  _fiState.hiddenCols.add(c);
+  saveFiMapping();
+  renderFiSheet();
+}
+
+function restoreFiCols() {
+  _fiState.hiddenCols.clear();
+  saveFiMapping();
+  renderFiSheet();
+}
+
+let _fiDrag = null;
+
+function syncFiInputs() {
+  document.querySelectorAll('.fi-cat-input').forEach(inp => {
+    const r = parseInt(inp.dataset.ri);
+    if (_fiState.sel.has(r)) { const e = _fiState.sel.get(r); _fiState.sel.set(r, {...e, cat: inp.value}); }
+  });
+  document.querySelectorAll('.fi-meal-input').forEach(sel => {
+    const r = parseInt(sel.dataset.ri);
+    if (_fiState.sel.has(r)) { const e = _fiState.sel.get(r); _fiState.sel.set(r, {...e, mealType: sel.value}); }
+  });
+}
+
+function fiNewEntry() {
+  const autoMeal = detectMealType(_fiState.wb.SheetNames[_fiState.sheetIdx]) || '';
+  return {cat: '', mealType: autoMeal};
+}
+
+function onFiRowMousedown(e, ri) {
+  if (e.target.closest('input, select')) return;
+  if (e.button !== 0) return;
+  e.preventDefault();
+  document.body.style.userSelect = 'none';
+  syncFiInputs();
+  const selecting = !_fiState.sel.has(ri);
+  _fiDrag = {selecting};
+  if (selecting) _fiState.sel.set(ri, fiNewEntry());
+  else _fiState.sel.delete(ri);
+  const row = e.currentTarget;
+  row.classList.toggle('fi-selected', selecting);
+  updateFiOkBtn();
+}
+
+function onFiRowMouseover(e, ri) {
+  if (!_fiDrag) return;
+  if (_fiDrag.selecting && !_fiState.sel.has(ri)) {
+    _fiState.sel.set(ri, fiNewEntry());
+    e.currentTarget.classList.add('fi-selected');
+    updateFiOkBtn();
+  } else if (!_fiDrag.selecting && _fiState.sel.has(ri)) {
+    _fiState.sel.delete(ri);
+    e.currentTarget.classList.remove('fi-selected');
+    updateFiOkBtn();
+  }
+}
+
+document.addEventListener('mouseup', () => {
+  if (_fiDrag) { _fiDrag = null; document.body.style.userSelect = ''; renderFiSheet(); }
+});
+
+function toggleFiAllRows() {
+  syncFiInputs();
+  const rows = getFiRows();
+  if (_fiState.sel.size > 0) {
+    _fiState.sel.clear();
+  } else {
+    rows.forEach((_, ri) => _fiState.sel.set(ri, fiNewEntry()));
+  }
+  renderFiSheet();
+}
+
+
+function updateFiOkBtn() {
+  const n = _fiState?.sel.size || 0;
+  document.getElementById('fi-ok-btn').textContent = n ? `등록 (${n}행)` : '등록';
+}
+
+function closeFoodImport() {
+  document.getElementById('fi-overlay').style.display = 'none';
+  _fiState = null;
+}
+
+function confirmFoodImport() {
+  if (!_fiState) return;
+  syncFiInputs();
+  if (!_fiState.sel.size) { closeFoodImport(); return; }
+  saveFiMapping();
+  const ws = _fiState.wb.Sheets[_fiState.wb.SheetNames[_fiState.sheetIdx]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+  let foods = lf();
+  // 숨긴 열에만 있는 음식명은 food 목록에서 제거
+  if (_fiState.hiddenCols.size > 0) {
+    const hiddenNames = new Set(), visibleNames = new Set();
+    _fiState.sel.forEach((entry, ri) => {
+      (rows[ri] || []).forEach((cell, ci) => {
+        const n = String(cell || '').trim();
+        if (!n) return;
+        (_fiState.hiddenCols.has(ci) ? hiddenNames : visibleNames).add(n);
+      });
+    });
+    const toRemove = [...hiddenNames].filter(n => !visibleNames.has(n));
+    if (toRemove.length) foods = foods.filter(f => !toRemove.includes(f.name));
+  }
+  let added = 0, updated = 0;
+  _fiState.sel.forEach((entry, ri) => {
+    (rows[ri] || []).forEach((cell, ci) => {
+      if (_fiState.hiddenCols.has(ci)) return;
+      const name = String(cell || '').trim();
+      if (!name) return;
+      const existing = foods.find(f => f.name === name);
+      if (existing) {
+        if (entry.mealType && existing.mealType !== entry.mealType) {
+          existing.mealType = entry.mealType;
+          updated++;
+        }
+        if (entry.cat && !(existing.categories || []).includes(entry.cat)) {
+          existing.categories = [...(existing.categories || []), entry.cat];
+          updated++;
+        }
+      } else {
+        foods.push({ id: uid(), name, categories: entry.cat ? [entry.cat] : [], mealType: entry.mealType || '' });
+        added++;
+      }
+    });
+  });
+  sf(foods);
+  const pending = _fiState.pendingPlans || [];
+  if (pending.length) {
+    const existing = lp().filter(p => !pending.find(pp => pp.fileName === p.fileName && pp.sheetName === p.sheetName));
+    sp([...existing, ...pending]);
+  }
+  renderMealBar();
+  renderCatBar();
+  renderFoodTbl();
+  renderPlansGrid();
+  closeFoodImport();
+  const msg = [added && `${added}개 등록`, updated && `${updated}개 식사구분 변경`].filter(Boolean).join(', ');
+  toast(msg || '변경 없음');
+}
+
+function deleteAllPlans() {
+  showConfirm('저장된 식단표를 모두 삭제하시겠습니까?', () => {
+    sp([]);
+    renderPlansGrid();
+    toast('모두 삭제됨');
+  });
+}
+
+let _pfDateFilter = '', _pfFileFilter = '';
+
+function openPfFilter() {
+  const files = [...new Set(lp().map(p => p.fileName).filter(Boolean))].sort();
+  const sel = document.getElementById('fp-file');
+  const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  sel.innerHTML = '<option value="">전체</option>' + files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  sel.value = _pfFileFilter;
+  document.getElementById('fp-date').value = _pfDateFilter;
+  document.getElementById('pf-filter-overlay').style.display = 'flex';
+}
+
+function closePfFilter() {
+  document.getElementById('pf-filter-overlay').style.display = 'none';
+}
+
+function applyPfFilter() {
+  _pfDateFilter = document.getElementById('fp-date').value;
+  _pfFileFilter = document.getElementById('fp-file').value;
+  closePfFilter();
+  document.getElementById('pf-filter-btn').classList.toggle('active', !!(_pfDateFilter || _pfFileFilter));
+  renderPlansGrid();
+}
+
+function clearPfFilter() {
+  _pfDateFilter = ''; _pfFileFilter = '';
+  document.getElementById('fp-date').value = '';
+  document.getElementById('fp-file').value = '';
+  document.getElementById('pf-filter-btn').classList.remove('active');
+  renderPlansGrid();
+}
+
+function onPfSearch() {
+  const inp = document.getElementById('pf-search');
+  document.getElementById('pf-clear').style.visibility = inp.value ? 'visible' : 'hidden';
+  renderPlansGrid();
+}
+
+function clearPfSearch() {
+  document.getElementById('pf-search').value = '';
+  document.getElementById('pf-clear').style.visibility = 'hidden';
+  renderPlansGrid();
+}
+
+document.getElementById('pf-filter-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closePfFilter();
+});
+
+function planRowHtml(p) {
+  const total = Object.values(p.days || {}).reduce((s, a) => s + a.length, 0);
+  const dateStr = p.savedAt || p.weekStart;
+  return `<tr onclick="viewPlan('${p.key}')">
+    <td>${dateStr}</td>
+    <td>${p.fileName || '<span style="color:#bbb">-</span>'}</td>
+    <td>${p.sheetName || '<span style="color:#bbb">-</span>'}</td>
+    <td><span class="cnt-badge">${total}개</span></td>
+    <td style="padding:6px 14px"><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deletePlan('${p.key}')">삭제</button></td>
+  </tr>`;
+}
+
+const PLANS_TBL_HEAD = `<table class="plans-tbl"><thead><tr>
+  <th>업로드날짜</th><th>파일명</th><th>시트명</th><th>메뉴수</th><th>관리</th>
+</tr></thead>`;
+
+function renderPlansGrid() {
+  const q = (document.getElementById('pf-search')?.value || '').trim().toLowerCase();
+  let plans = [...lp()].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+
+  if (q) plans = plans.filter(p =>
+    p.sheetName?.toLowerCase().includes(q)
+  );
+  if (_pfDateFilter) plans = plans.filter(p => (p.savedAt || p.weekStart) === _pfDateFilter);
+  if (_pfFileFilter) plans = plans.filter(p => p.fileName === _pfFileFilter);
+
+  const el = document.getElementById('plans-grid');
+  const hasAnyFilter = q || _pfDateFilter || _pfFileFilter;
+  if (!plans.length) {
+    el.innerHTML = `<p style="color:#bbb;margin-top:12px">${hasAnyFilter ? '조건에 맞는 식단표가 없습니다.' : '저장된 식단표가 없습니다. 엑셀 파일을 업로드하면 여기에 표시됩니다.'}</p>`;
+    return;
+  }
+
+  el.innerHTML = PLANS_TBL_HEAD + `<tbody>${plans.map(planRowHtml).join('')}</tbody></table>`;
+}
+
+function viewPlan(key) {
+  viewingPlanKey = key;
+  const plan = getPlan(key);
+  if (!plan) return;
+
+  const foods = lf();
+  const start = new Date(plan.weekStart);
+  const DOW = ['월','화','수','목','금','토','일'];
+  const dates = Array.from({length:7}, (_, i) => { const d = new Date(start); d.setDate(start.getDate()+i); return d; });
+  const maxR = Math.max(1, ...dates.map(d => dayFoods(plan, dk(d)).length));
+
+  document.getElementById('m-view-title').textContent =
+    `${plan.type} 식단표 (${fmtDate(start)} ~ ${fmtDate(dates[6])})`;
+
+  let html = `<table class="pv-tbl"><thead><tr><th></th>`;
+  dates.forEach((d,i) => { html += `<th>${DOW[i]}<br><span style="font-weight:400;font-size:11px">${fmtDate(d)}</span></th>`; });
+  html += '</tr></thead><tbody>';
+  for (let r = 0; r < maxR; r++) {
+    html += `<tr><td style="color:#888;font-size:12px">${r===0?plan.type:''}</td>`;
+    dates.forEach(d => {
+      const ids = dayFoods(plan, dk(d));
+      html += `<td>${ids[r] ? (foods.find(f=>f.id===ids[r])?.name||ids[r]) : ''}</td>`;
+    });
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+
+  document.getElementById('m-view-body').innerHTML = html;
+  openModal('m-view');
+}
+
+function loadPlanToEditor() {
+  const plan = getPlan(viewingPlanKey);
+  if (!plan) return;
+
+  const planMon = new Date(plan.weekStart);
+  const todayMon = weekDates(0)[0];
+  wkOff = Math.round((planMon - todayMon) / (7 * 86400000));
+
+  // 불러온 식단 유형이 현재 템플릿에 없으면 추가
+  const tpl = getTpl();
+  if (!tpl.meals.some(m => m.name === plan.type)) { tpl.meals.push({ name: plan.type, color: '' }); setTpl(tpl); }
+
+  closeModal('m-view');
+  gotoTab('meal');
+  gotoSub('write');
+  renderGrid();
+  toast('식단표를 편집 모드로 불러왔습니다');
+}
+
+// ── FOOD TABLE ────────────────────────────────────────────────────
+let _ffCatFilter = '';
+
+function onFoodSearch() {
+  const inp = document.getElementById('food-search');
+  document.getElementById('food-clear').style.visibility = inp.value ? 'visible' : 'hidden';
+  renderFoodTbl();
+}
+function clearFoodSearch() {
+  document.getElementById('food-search').value = '';
+  document.getElementById('food-clear').style.visibility = 'hidden';
+  renderFoodTbl();
+}
+function openFoodFilter() {
+  const cats = lc();
+  const sel = document.getElementById('ff-cat');
+  sel.innerHTML = '<option value="">전체</option>' + cats.map(c =>
+    `<option value="${c.name.replace(/"/g,'&quot;')}">${c.name}</option>`).join('');
+  sel.value = _ffCatFilter;
+  document.getElementById('food-filter-overlay').style.display = 'flex';
+}
+function closeFoodFilter() { document.getElementById('food-filter-overlay').style.display = 'none'; }
+function applyFoodFilter() {
+  _ffCatFilter = document.getElementById('ff-cat').value;
+  closeFoodFilter();
+  document.getElementById('food-filter-btn').classList.toggle('active', !!_ffCatFilter);
+  renderFoodTbl();
+}
+function clearFoodFilter() {
+  _ffCatFilter = '';
+  document.getElementById('ff-cat').value = '';
+  document.getElementById('food-filter-btn').classList.remove('active');
+  renderFoodTbl();
+}
+document.getElementById('food-filter-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeFoodFilter();
+});
+function deleteAllFoods() {
+  showConfirm('음식 메뉴를 모두 삭제하시겠습니까?', () => {
+    sf([]); renderMealBar(); renderCatBar(); renderFoodTbl(); toast('모두 삭제됨');
+  });
+}
+
+function renderFoodTbl() {
+  const foods = lf();
+  const plans = lp();
+  const search = document.getElementById('food-search').value.toLowerCase();
+  const activeCatName = _activeCat ? (lc().find(c => c.id === _activeCat)?.name || '') : '';
+
+  // Usage stats + 실제 사용된 식사구분 수집
+  const freq = {}, lastUsed = {}, foodMeals = {};
+  const validTypes = new Set(getPresets());
+  plans.forEach(p => {
+    Object.entries(p.days || {}).forEach(([date, ids]) => {
+      ids.forEach(id => {
+        freq[id] = (freq[id] || 0) + 1;
+        if (!lastUsed[id] || date > lastUsed[id]) lastUsed[id] = date;
+        if (p.type && validTypes.has(p.type)) {
+          if (!foodMeals[id]) foodMeals[id] = new Set();
+          foodMeals[id].add(p.type);
+        }
+      });
+    });
+  });
+
+  const filtered = foods.filter(f => {
+    if (search && !f.name.toLowerCase().includes(search)) return false;
+    if (activeCatName && !(f.categories || []).includes(activeCatName)) return false;
+    if (_ffCatFilter && !(f.categories || []).includes(_ffCatFilter)) return false;
+    if (_activeMealFilter) {
+      const meals = foodMeals[f.id] ? [...foodMeals[f.id]] : (f.mealType && validTypes.has(f.mealType) ? [f.mealType] : []);
+      if (!meals.includes(_activeMealFilter)) return false;
+    }
+    return true;
+  });
+
+  // 이름 기준 그룹핑
+  const grouped = new Map();
+  filtered.forEach(f => {
+    if (!grouped.has(f.name)) grouped.set(f.name, { name: f.name, ids: [], meals: new Set(), cats: new Set(), totalFreq: 0, lastDate: '' });
+    const g = grouped.get(f.name);
+    g.ids.push(f.id);
+    // 실제 플랜 사용 식사구분 우선, 없으면 등록 시 mealType 폴백
+    (foodMeals[f.id] ? [...foodMeals[f.id]] : (f.mealType && validTypes.has(f.mealType) ? [f.mealType] : [])).forEach(m => g.meals.add(m));
+    (f.categories || []).forEach(c => g.cats.add(c));
+    g.totalFreq += (freq[f.id] || 0);
+    if ((lastUsed[f.id] || '') > g.lastDate) g.lastDate = lastUsed[f.id] || '';
+  });
+
+  const tbody = document.getElementById('food-tbody');
+  if (!grouped.size) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#bbb;padding:20px">등록된 음식이 없습니다</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = [...grouped.values()].map(g => {
+    const idsAttr = g.ids.join(',');
+    const mealTags = [...g.meals].map(m => `<span class="cat-badge" style="background:#e3f2fd;color:#1565c0">${m}</span>`).join(' ');
+    const catTags  = [...g.cats].map(c => `<span class="cat-badge">${c}</span>`).join(' ');
+    return `<tr>
+      <td><strong>${g.name}</strong></td>
+      <td>${mealTags || '-'}</td>
+      <td>${catTags || '-'}</td>
+      <td>${g.totalFreq}회</td>
+      <td>${g.lastDate || '-'}</td>
+      <td style="display:flex;gap:6px;padding:6px 14px">
+        <button class="btn btn-gray btn-sm" onclick="openEditFoodModal('${g.ids[0]}')">수정</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteFoodGroup('${idsAttr}')">삭제</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteFoodGroup(idsAttr) {
+  const ids = idsAttr.split(',');
+  showConfirm('삭제하시겠습니까?', () => {
+    sf(lf().filter(f => !ids.includes(f.id)));
+    renderFoodTbl();
+    toast('삭제됨');
+  });
+}
+
+function openNewFoodModal() {
+  document.getElementById('nf-name').value = '';
+  document.getElementById('nf-cat').value = '';
+  openModal('m-newfood');
+  setTimeout(() => document.getElementById('nf-name').focus(), 60);
+}
+
+function saveNewFood() {
+  const name = document.getElementById('nf-name').value.trim();
+  if (!name) { toast('음식명을 입력하세요'); return; }
+  const foods = lf();
+  if (foods.some(f => f.name === name)) { toast('이미 등록된 음식입니다'); return; }
+  const ncat = document.getElementById('nf-cat').value;
+  foods.push({ id: uid(), name, categories: ncat ? [ncat] : [], mealType: '' });
+  sf(foods);
+  closeModal('m-newfood');
+  renderFoodTbl();
+  toast(`${name} 등록됨`);
+}
+
+function openEditFoodModal(id) {
+  const food = lf().find(f => f.id === id);
+  if (!food) return;
+  document.getElementById('ef-id').value = id;
+  document.getElementById('ef-name').value = food.name;
+  document.getElementById('ef-cat').value = (food.categories || [])[0] || '';
+  openModal('m-editfood');
+  setTimeout(() => document.getElementById('ef-name').focus(), 60);
+}
+
+function saveEditFood() {
+  const id = document.getElementById('ef-id').value;
+  const name = document.getElementById('ef-name').value.trim();
+  if (!name) { toast('음식명을 입력하세요'); return; }
+  const foods = lf();
+  const food = foods.find(f => f.id === id);
+  if (!food) return;
+  food.name = name;
+  const ecat = document.getElementById('ef-cat').value;
+  food.categories = ecat ? [ecat] : [];
+  sf(foods);
+  closeModal('m-editfood');
+  renderFoodTbl();
+  renderGrid();
+  toast('수정됨');
+}
+
+function deleteFood(id) {
+  if (!confirm('삭제하면 모든 식단표에서 제거됩니다. 계속하시겠습니까?')) return;
+  sf(lf().filter(f => f.id !== id));
+  const plans = lp();
+  plans.forEach(p => {
+    Object.keys(p.days || {}).forEach(dk2 => {
+      p.days[dk2] = p.days[dk2].filter(fid => fid !== id);
+    });
+  });
+  sp(plans);
+  renderFoodTbl();
+  renderGrid();
+  toast('삭제됨');
+}
+
+// ── 카테고리 관리 ─────────────────────────────────────────────────
+function lc() {
+  const stored = localStorage.getItem('nf_cats');
+  if (stored) return JSON.parse(stored);
+  // 최초: 기존 음식 카테고리에서 초기화
+  const names = [...new Set(lf().flatMap(f => f.categories || []))];
+  const cats = names.map(n => ({ id: uid(), name: n }));
+  sc(cats); return cats;
+}
+function sc(cats) { localStorage.setItem('nf_cats', JSON.stringify(cats)); }
+
+function getMealCats() { return JSON.parse(localStorage.getItem('nf_meal_cats') || '{}'); }
+function getLocks() { return JSON.parse(localStorage.getItem('nf_locks') || '{}'); }
+function saveLocks(d) { localStorage.setItem('nf_locks', JSON.stringify(d)); }
+function parseDow(dateStr) {
+  if (dateStr === '_shared') return 's';
+  const [y, m, day] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, day).getDay();
+}
+function toggleLock(mealType, dateStr, slotIdx, foodId, src) {
+  const locks = getLocks();
+  if (!locks[mealType]) locks[mealType] = {};
+  const key = `${parseDow(dateStr)}_${slotIdx}`;
+  const existing = locks[mealType][key];
+  const existingId = existing && typeof existing === 'object' ? existing.id : existing;
+  if (existingId === foodId) delete locks[mealType][key];
+  else locks[mealType][key] = { id: foodId, src: src || 'auto' };
+  saveLocks(locks);
+  renderGrid();
+}
+function setMealCat(mealType, idx, catId) {
+  const mc = getMealCats();
+  if (!mc[mealType]) mc[mealType] = [];
+  mc[mealType][idx] = catId;
+  localStorage.setItem('nf_meal_cats', JSON.stringify(mc));
+}
+
+let _activeMealFilter = null;
+
+function renderMealBar() {
+  const foods = lf();
+  const plans = lp();
+  const foodMealSet = {}; // foodId → Set of mealTypes from plans
+  plans.forEach(p => {
+    Object.values(p.days || {}).forEach(ids => {
+      ids.forEach(id => {
+        if (!foodMealSet[id]) foodMealSet[id] = new Set();
+        if (p.type) foodMealSet[id].add(p.type);
+      });
+    });
+  });
+  const countByMeal = {};
+  foods.forEach(f => {
+    const meals = foodMealSet[f.id] ? [...foodMealSet[f.id]] : (f.mealType ? [f.mealType] : []);
+    meals.forEach(m => { countByMeal[m] = (countByMeal[m] || 0) + 1; });
+  });
+  const presets = getPresets();
+  const container = document.getElementById('meal-bar-chips');
+  const allActive = !_activeMealFilter;
+  const totalCount = foods.length;
+  container.innerHTML =
+    `<button class="cat-chip${allActive ? ' active' : ''}" onclick="setMealFilter(null)">전체<span style="opacity:.6;font-size:11px;margin-left:3px">${totalCount}</span></button>` +
+    presets.map(m =>
+      `<button class="cat-chip${_activeMealFilter === m ? ' active' : ''}" onclick="setMealFilter('${m}')">${m}<span style="opacity:.6;font-size:11px;margin-left:3px">${countByMeal[m] || 0}</span></button>`
+    ).join('');
+}
+
+function setMealFilter(meal) {
+  _activeMealFilter = (_activeMealFilter === meal) ? null : meal;
+  renderMealBar();
+  renderFoodTbl();
+}
+
+let _activeCat = null;
+let _catSortable = null;
+let _longPressTimer = null;
+let _longPressTriggered = false;
+let _ctxCatId = null;
+
+function renderCatBar() {
+  const cats = lc();
+  const foods = lf();
+  const countByCat = {};
+  foods.forEach(f => { (f.categories || []).forEach(c => { countByCat[c] = (countByCat[c] || 0) + 1; }); });
+  const container = document.getElementById('cat-sortable');
+  container.innerHTML = cats.map(c => {
+    const cnt = countByCat[c.name] || 0;
+    return `<button class="cat-chip${_activeCat === c.id ? ' active' : ''}" data-id="${c.id}"
+      onclick="if(!_longPressTriggered)setCatFilter('${c.id}')"
+      onmousedown="startCatLongPress(event,'${c.id}')"
+      onmouseup="endCatLongPress()" onmouseleave="endCatLongPress()"
+      ontouchstart="startCatLongPress(event,'${c.id}')" ontouchend="endCatLongPress()"
+    >${c.name.replace(/</g,'&lt;')}<span style="opacity:.6;font-size:11px;margin-left:3px">${cnt}</span></button>`;
+  }).join('');
+  document.getElementById('cat-all').classList.toggle('active', !_activeCat);
+  if (_catSortable) _catSortable.destroy();
+  _catSortable = Sortable.create(container, {
+    animation: 150,
+    onEnd() {
+      const ids = [...container.querySelectorAll('.cat-chip')].map(el => el.dataset.id);
+      const cats = lc();
+      sc(ids.map(id => cats.find(c => c.id === id)).filter(Boolean));
+    }
+  });
+}
+
+function setCatFilter(id) {
+  _activeCat = (_activeCat === id) ? null : id;
+  renderCatBar();
+  renderFoodTbl();
+}
+
+function addCategory() {
+  const container = document.getElementById('cat-sortable');
+  const inp = document.createElement('input');
+  inp.placeholder = '카테고리명';
+  inp.style.cssText = 'border:1px solid #90caf9;border-radius:20px;padding:4px 12px;font-size:13px;outline:none;width:100px;font-family:inherit';
+  container.appendChild(inp);
+  inp.focus();
+  const save = () => {
+    const name = inp.value.trim();
+    if (name) {
+      const cats = lc();
+      if (!cats.find(c => c.name === name)) { cats.push({ id: uid(), name }); sc(cats); }
+    }
+    renderCatBar();
+  };
+  inp.onblur = save;
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = ''; inp.blur(); } };
+}
+
+function startCatLongPress(e, id) {
+  _longPressTriggered = false;
+  _longPressTimer = setTimeout(() => {
+    _longPressTriggered = true;
+    showCatCtx(e, id);
+  }, 600);
+}
+function endCatLongPress() { clearTimeout(_longPressTimer); }
+
+let _presetCtxName = null;
+let _presetCtxJustOpened = false;
+let _presetLpFired = false;
+let _presetLpTimer = null;
+let _presetLpX = 0, _presetLpY = 0;
+
+function presetLpStart(e, name) {
+  _presetLpX = e.clientX; _presetLpY = e.clientY;
+  _presetLpTimer = setTimeout(() => { _presetLpTimer = null; showPresetCtx(e, name); }, 300);
+}
+function presetLpCancel() { clearTimeout(_presetLpTimer); _presetLpTimer = null; }
+function presetLpMove(e) {
+  if (!_presetLpTimer) return;
+  if (Math.abs(e.clientX - _presetLpX) > 5 || Math.abs(e.clientY - _presetLpY) > 5) presetLpCancel();
+}
+function showPresetCtx(e, name) {
+  _presetCtxName = name;
+  _presetLpFired = true;
+  _presetCtxJustOpened = true;
+  const menu = document.getElementById('preset-ctx');
+  menu.style.display = 'block';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 120) + 'px';
+  menu.style.top = (e.clientY + 6) + 'px';
+  setTimeout(() => { _presetCtxJustOpened = false; }, 300);
+}
+function closePresetCtx() { document.getElementById('preset-ctx').style.display = 'none'; }
+
+let _ctxJustOpened = false;
+function showCatCtx(e, id) {
+  _ctxCatId = id;
+  _ctxJustOpened = true;
+  const menu = document.getElementById('cat-ctx');
+  menu.style.display = 'block';
+  const x = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const y = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+  menu.style.left = Math.min(x, window.innerWidth - 120) + 'px';
+  menu.style.top = (y + 6) + 'px';
+  setTimeout(() => { _ctxJustOpened = false; }, 300);
+}
+function closeCatCtx() { document.getElementById('cat-ctx').style.display = 'none'; _ctxCatId = null; }
+
+function renameCatStart() {
+  const id = _ctxCatId; closeCatCtx();
+  const btn = document.querySelector(`#cat-sortable [data-id="${id}"]`);
+  const cat = lc().find(c => c.id === id);
+  if (!btn || !cat) return;
+  const inp = document.createElement('input');
+  inp.style.cssText = 'border:1px solid #90caf9;border-radius:20px;padding:4px 12px;font-size:13px;outline:none;width:100px;font-family:inherit';
+  inp.value = cat.name;
+  btn.replaceWith(inp);
+  inp.focus(); inp.select();
+  const save = () => {
+    const name = inp.value.trim();
+    if (name && name !== cat.name) {
+      const cats = lc();
+      cats.find(c => c.id === id).name = name;
+      sc(cats);
+      const foods = lf();
+      foods.forEach(f => { f.categories = (f.categories || []).map(c => c === cat.name ? name : c); });
+      sf(foods);
+      renderFoodTbl();
+    }
+    renderCatBar();
+  };
+  inp.onblur = save;
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = cat.name; inp.blur(); } };
+}
+
+function deleteCat() {
+  const id = _ctxCatId; closeCatCtx();
+  const cat = lc().find(c => c.id === id);
+  if (!cat) return;
+  showConfirm(`"${cat.name}" 카테고리를 삭제하시겠습니까?`, () => {
+    sc(lc().filter(c => c.id !== id));
+    if (_activeCat === id) _activeCat = null;
+    renderMealBar(); renderCatBar(); renderFoodTbl();
+    toast(`"${cat.name}" 삭제됨`);
+  });
+}
+
+document.addEventListener('mousemove', presetLpMove);
+document.addEventListener('click', e => {
+  if (_ctxJustOpened) return;
+  if (!document.getElementById('cat-ctx').contains(e.target)) closeCatCtx();
+  if (!_presetCtxJustOpened && !document.getElementById('preset-ctx').contains(e.target)) closePresetCtx();
+});
+
+// ── NAV ───────────────────────────────────────────────────────────
+function gotoTab(tab) {
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+}
+
+function gotoSub(sub) {
+  document.querySelectorAll('.sub-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.sub-nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById(`sub-${sub}`).classList.add('active');
+  document.querySelector(`[data-sub="${sub}"]`).classList.add('active');
+  if (sub === 'manage') { renderPlansGrid(); renderMealBar(); renderCatBar(); renderFoodTbl(); }
+}
+
+function shiftWeek(dir) { wkOff += dir; renderGrid(); }
+function goToday() { wkOff = 0; renderGrid(); }
+
+// ── MODALS ────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+document.getElementById('preview-popup').addEventListener('click', e => {
+  if (e.target === document.getElementById('preview-popup')) closePreview();
+});
+
+// ── UTILS ─────────────────────────────────────────────────────────
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+let _tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_tt);
+  _tt = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// Close autocomplete on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.ac-wrap')) {
+    document.getElementById('ac-drop').classList.remove('open');
+  }
+});
+
+// ── INIT ──────────────────────────────────────────────────────────
+(function dedupPlans() {
+  const plans = lp();
+  const seen = new Map();
+  plans.forEach(p => {
+    const k = p.fileName && p.sheetName ? `${p.fileName}||${p.sheetName}` : null;
+    if (!k) { seen.set(p.key, p); return; }
+    const prev = seen.get(k);
+    if (!prev || (p.savedAt || '') >= (prev.savedAt || '')) seen.set(k, p);
+  });
+  sp([...seen.values()]);
+})();
+
+(function migrateFoodCategories() {
+  const foods = lf();
+  let changed = false;
+  foods.forEach(f => {
+    if (!Array.isArray(f.categories)) {
+      f.categories = f.category ? [f.category] : [];
+      delete f.category;
+      changed = true;
+    }
+  });
+  if (changed) sf(foods);
+})();
+
+renderGrid();
+
+// ── RICH EDITOR ───────────────────────────────────────────────────
+let _richSel = null;
+
+function _saveRichSel() {
+  const s = window.getSelection();
+  if (s && s.rangeCount) _richSel = s.getRangeAt(0).cloneRange();
+}
+
+function _restoreRichSel() {
+  if (!_richSel) return;
+  const s = window.getSelection();
+  s.removeAllRanges();
+  s.addRange(_richSel);
+}
+
+function fmtExec(cmd, val) {
+  if (val === '') return;
+  _restoreRichSel();
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand(cmd, false, val || null);
+  _richSel = null;
+}
+
+function fmtSizeApply(px) {
+  if (!px || px < 6) return;
+  _restoreRichSel();
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('fontSize', false, '7');
+  document.querySelectorAll('.rich-editor font[size="7"]').forEach(el => {
+    el.removeAttribute('size');
+    el.style.fontSize = px + 'px';
+  });
+}
+
+function fmtSizeStep(dir) {
+  const inp = document.getElementById('rt-size-inp');
+  const v = Math.min(200, Math.max(6, (parseInt(inp.value) || 14) + dir));
+  inp.value = v;
+  fmtSizeApply(v);
+}
+
+function fmtColor(inputId, cmd) {
+  _saveRichSel();
+  document.getElementById(inputId).click();
+  document.getElementById(inputId).onchange = e => {
+    const c = e.target.value;
+    fmtExec(cmd, c);
+    document.getElementById(inputId + '-preview').style[cmd === 'foreColor' ? 'borderBottomColor' : 'background'] = c;
+  };
+}
+
+document.addEventListener('selectionchange', () => {
+  const tb = document.getElementById('rich-toolbar');
+  if (document.activeElement?.closest('#rich-toolbar')) return;
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !s.toString().trim()) { tb.style.display = 'none'; return; }
+  const node = s.anchorNode;
+  const editor = node?.parentElement?.closest?.('.rich-editor') || (node?.nodeType === 1 && node.closest?.('.rich-editor'));
+  if (!editor) { tb.style.display = 'none'; return; }
+  _saveRichSel();
+  const rect = s.getRangeAt(0).getBoundingClientRect();
+  tb.style.display = 'flex';
+  const tbW = tb.offsetWidth || 480;
+  const left = Math.min(Math.max(4, rect.left + rect.width / 2 - tbW / 2), window.innerWidth - tbW - 4);
+  tb.style.left = left + 'px';
+  tb.style.top = Math.max(4, rect.top - tb.offsetHeight - 8) + 'px';
+});
+</script>
+
+<div id="rich-toolbar" onmousedown="event.preventDefault()">
+  <select onmousedown="event.stopPropagation();_saveRichSel()" onchange="fmtExec('fontName',this.value)" title="폰트">
+    <option value="">기본</option>
+    <option value="'Malgun Gothic',sans-serif">고딕</option>
+    <option value="'Nanum Myeongjo',serif">명조</option>
+  </select>
+  <div class="rt-stepper">
+    <button onmousedown="event.preventDefault();_saveRichSel()" onclick="fmtSizeStep(-1)">−</button>
+    <input id="rt-size-inp" type="number" value="14" min="6" max="200"
+      onmousedown="event.stopPropagation();_saveRichSel()"
+      onchange="fmtSizeApply(parseInt(this.value)||14)"
+      onkeydown="if(event.key==='Enter'){fmtSizeApply(parseInt(this.value)||14);event.preventDefault()}">
+    <button onmousedown="event.preventDefault();_saveRichSel()" onclick="fmtSizeStep(1)">+</button>
+  </div>
+  <div class="rt-sep"></div>
+  <button onclick="fmtExec('bold')" title="굵게"><b>B</b></button>
+  <button onclick="fmtExec('italic')" title="기울기"><i>I</i></button>
+  <button onclick="fmtExec('underline')" title="밑줄"><u>U</u></button>
+  <button onclick="fmtExec('strikeThrough')" title="취소선"><s>S</s></button>
+  <div class="rt-sep"></div>
+  <span class="rt-color-btn" onclick="fmtColor('rt-fc','foreColor')" title="글자색">
+    <span id="rt-fc-preview" style="border-bottom:3px solid #000;padding:0 1px">A</span>
+    <input type="color" id="rt-fc" value="#000000">
+  </span>
+  <span class="rt-color-btn" onclick="fmtColor('rt-bc','hiliteColor')" title="글자배경">
+    <span id="rt-bc-preview" style="background:#ffff00;padding:0 1px">A</span>
+    <input type="color" id="rt-bc" value="#ffff00">
+  </span>
+  <div class="rt-sep"></div>
+  <button onclick="fmtExec('justifyLeft')" title="왼쪽">좌</button>
+  <button onclick="fmtExec('justifyCenter')" title="가운데">중</button>
+  <button onclick="fmtExec('justifyRight')" title="오른쪽">우</button>
+</div>
+</body>
+</html>
